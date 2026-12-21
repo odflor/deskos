@@ -1,13 +1,9 @@
 #include "../lib/tui.h"
 #include "../locale/locale.h"
 #include <conio.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 
-#if CMDOS_LANGUAGE_ID == 2
-#include "../locale/help-es.h"
-#else
 #include "../locale/help-en.h"
-#endif
 
 static const char* const pages[] = {
     HELP_COMMANDS, HELP_FILES, HELP_PROGRAMS, HELP_EDIT,

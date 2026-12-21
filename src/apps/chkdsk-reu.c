@@ -1,7 +1,7 @@
 #include <cbm.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "../kernel/filename.h"
 #include "../kernel/reu.h"
 #include "chkdsk-reu.h"

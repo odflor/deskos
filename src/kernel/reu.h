@@ -1,5 +1,5 @@
-#ifndef CMDOS_REU_H
-#define CMDOS_REU_H
+#ifndef DESKOS_REU_H
+#define DESKOS_REU_H
 
 #define REU_BLOCK_SIZE 512
 #define REU_DIRECTORY_STRIDE 32u

@@ -1,18 +1,13 @@
 #include "../locale/locale.h"
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "../kernel/filename.h"
 #include "basic-code.h"
 #include <cbm.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if CMDOS_LANGUAGE_ID == 2
-#define USAGE "Uso: BASRUN [unidad:]nombre[.prg]"
-#define FILE_ERROR "No se pudo leer el archivo PRG."
-#else
 #define USAGE "Usage: BASRUN [drive:]name[.prg]"
 #define FILE_ERROR "Could not read the PRG file."
-#endif
 
 static unsigned char code[BASIC_CODE_LIMIT];
 static unsigned int size;

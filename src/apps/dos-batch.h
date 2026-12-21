@@ -1,9 +1,9 @@
-#ifndef CMDOS_DOS_BATCH_H
-#define CMDOS_DOS_BATCH_H
+#ifndef DESKOS_DOS_BATCH_H
+#define DESKOS_DOS_BATCH_H
 
 /* Only the current frame is needed in the shell. The kernel keeps all frames
  * while the shell returns to launch a CMDP or its RAM is reused. */
-static struct cmdosk_batch_frame batch;
+static struct deskosk_batch_frame batch;
 static unsigned char batch_active;
 
 static unsigned char batch_state(unsigned char operation)

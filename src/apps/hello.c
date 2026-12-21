@@ -1,9 +1,9 @@
 #include "../locale/locale.h"
 #include <conio.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 
-/* First external CMD-OS application prototype. */
+/* First external DESK-OS application prototype. */
 int main(void)
 {
     char arguments[KRNL_SHELL_ARGUMENT_SIZE];

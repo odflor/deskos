@@ -1,7 +1,7 @@
 #include <string.h>
-#include "cmdosk-internal.h"
-#include "cmdosk-memory.h"
-#include "cmdosk-swap.h"
+#include "deskosk-internal.h"
+#include "deskosk-memory.h"
+#include "deskosk-swap.h"
 #include "reu.h"
 
 

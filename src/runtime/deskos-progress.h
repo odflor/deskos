@@ -1,0 +1,14 @@
+#ifndef DESKOS_PROGRESS_H
+#define DESKOS_PROGRESS_H
+
+#include <c128.h>
+
+#define DESKOS_PROGRESS_WIDTH 46
+#define DESKOS_PROGRESS_STRIPE 3
+
+static const unsigned char deskos_colors[] = {
+    COLOR_WHITE, COLOR_GRAY3, COLOR_GRAY2, COLOR_LIGHTBLUE,
+    COLOR_BLUE, COLOR_LIGHTRED, COLOR_RED, COLOR_YELLOW
+};
+
+#endif

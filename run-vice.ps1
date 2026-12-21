@@ -6,8 +6,6 @@ param(
     [int] $GeoRamSize = 4096,
     [ValidateSet('none', 'reu', 'georam')]
     [string] $Expansion = 'none',
-    [ValidateSet('en', 'es')]
-    [string] $Language = 'en',
     [string[]] $ViceArguments = @()
 )
 
@@ -17,13 +15,13 @@ if (!$PSBoundParameters.ContainsKey('ViceBin') -and !(Test-Path "$ViceBin\x128.e
     $ViceBin = 'C:\GTK3VICE-3.7-win32\bin'
 }
 $vice = Join-Path $ViceBin 'x128.exe'
-if (!(Test-Path -LiteralPath $vice)) { throw "No se encontro VICE: $vice" }
-$image = if ($Language -eq 'es') { 'cmd-os-es.d71' } else { 'cmd-os.d71' }
+if (!(Test-Path -LiteralPath $vice)) { throw "VICE not found: $vice" }
+$image = 'desk-os.d71'
 $disk = Join-Path $projectRoot "build\$image"
 $musicDisk = Join-Path $projectRoot 'build\music.d71'
 
 if (-not (Test-Path $disk)) {
-    & (Join-Path $projectRoot 'build.ps1') -ViceBin $ViceBin -Language $Language
+    & (Join-Path $projectRoot 'build.ps1') -ViceBin $ViceBin
 }
 
 if (!(Test-Path $musicDisk)) {
@@ -38,4 +36,4 @@ $memory = switch ($Expansion) {
 # Explicitly disable unused cartridges, even if VICE has saved them as defaults.
 & $vice -keymap 0 -drive8type 1571 -8 $disk -drive9type 1571 -9 $musicDisk `
     -sidextra 1 -sid2address 0xd420 -VDC16KB -80col @memory @ViceArguments | Out-Host
-if ($LASTEXITCODE) { throw "VICE termino con codigo $LASTEXITCODE." }
+if ($LASTEXITCODE) { throw "VICE exited with code $LASTEXITCODE." }

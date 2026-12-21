@@ -1,5 +1,5 @@
-#ifndef CMDOS_CHKDSK_REU_H
-#define CMDOS_CHKDSK_REU_H
+#ifndef DESKOS_CHKDSK_REU_H
+#define DESKOS_CHKDSK_REU_H
 
 struct chkdsk_report {
     unsigned int files, repaired, shortened, reclaimed;

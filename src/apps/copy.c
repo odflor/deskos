@@ -1,7 +1,7 @@
 #include "../locale/locale.h"
 #include <conio.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "dos-path.h"
 
 static char args[KRNL_BUFFER_SIZE];

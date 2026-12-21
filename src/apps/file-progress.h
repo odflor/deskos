@@ -1,5 +1,5 @@
-#ifndef CMDOS_FILE_PROGRESS_H
-#define CMDOS_FILE_PROGRESS_H
+#ifndef DESKOS_FILE_PROGRESS_H
+#define DESKOS_FILE_PROGRESS_H
 
 void file_progress_start(const char* name, unsigned char saving);
 void file_progress_tick(void);

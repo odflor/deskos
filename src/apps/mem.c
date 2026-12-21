@@ -1,7 +1,7 @@
 #include "../locale/locale.h"
 #include <conio.h>
-#include "../kernel/cmdosk-abi.h"
-#include "../kernel/cmdosk-memory.h"
+#include "../kernel/deskosk-abi.h"
+#include "../kernel/deskosk-memory.h"
 
 #define LAST_SCREEN_ROW 24
 
@@ -13,7 +13,7 @@ struct segment {
 };
 
 static const struct segment bank0[] = {
-#include "cmdos-memory.inc"
+#include "deskos-memory.inc"
 };
 
 static const struct segment bank1[] = {

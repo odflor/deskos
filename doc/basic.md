@@ -1,16 +1,16 @@
-# CMD-OS BASIC
+# DESK-OS BASIC
 
 `BASIC` opens the Bank 1 editor and compiler. `BASRUN` loads the resulting p-code into a separate Bank 1 application. Both use the Commodore 128's 80-column display.
 
 1. Type `basic circuit.bas` on the system disk, or type `basic` and use **F1** to open a source file. In the file dialog, **F2** cycles available drives. **Enter** with an empty filename opens the file list. **Esc** cancels.
 2. Edit the source. Press **F3** to save it as a `.bas` SEQ file. To compile changes in the editor, choose **F7 → Run → Compile** or press **Ctrl+B**. The compiler uses the current buffer and writes a `.prg` next to the named source. Save separately to keep source changes.
-3. Choose **F7 → File → Exit**. Type `basrun circuit.prg`. You can prefix the program filename with a drive, as in `basrun b:circuit.prg`. **Esc** stops a running program. At the end, press **Enter** or **Esc** to return to CMD-OS.
+3. Choose **F7 → File → Exit**. Type `basrun circuit.prg`. You can prefix the program filename with a drive, as in `basrun b:circuit.prg`. **Esc** stops a running program. At the end, press **Enter** or **Esc** to return to DESK-OS.
 
 BASIC displays the source name while compiling and then the PRG name while writing it. A dialog confirms the generated file or reports a compile or write error. Dismissing a compile error moves the cursor to the start of the affected line. If the document has no name yet, save it with **F3** before compiling.
 
-`circuit.prg` runs the program from the active drive when CMD-OS detects the p-code header. You can also type `CIRCUIT.PRG` or use `RUN B:circuit.prg` to select another drive. CMD-OS loads BASRUN from the system disk.
+`circuit.prg` runs the program from the active drive when DESK-OS detects the p-code header. You can also type `CIRCUIT.PRG` or use `RUN B:circuit.prg` to select another drive. DESK-OS loads BASRUN from the system disk.
 
-Use `circuit` at the prompt or as a command in a `.bat` file. CMD-OS looks for `circuit.bat`, `circuit.cmd`, and `circuit.prg` in that order. After you dismiss the BASRUN message, the batch continues with the next command.
+Use `circuit` at the prompt or as a command in a `.bat` file. DESK-OS looks for `circuit.bat`, `circuit.cmd`, and `circuit.prg` in that order. After you dismiss the BASRUN message, the batch continues with the next command.
 
 `circuit.bas` is a snake game about collecting relays with W/A/S/D. `sky-arc.bas` is a two-player contest to service a weather beacon. A/D adjusts horizontal speed, W/S adjusts lift, and Space launches. The first team to service three beacons wins.
 
@@ -34,4 +34,4 @@ Use one statement per line with strictly increasing numeric labels from 1 throug
 | `K=KEY()`, `R=RND(10)`, `WAIT 5` | Consume a pending PETSCII key or get 0, generate a number from 0 through 9, or wait five video frames. |
 | `REM comment`, `END` | Add a comment or end execution. An apostrophe also starts a comment. |
 
-The source limit is 12 KiB. A program can contain up to 256 numbered lines and 256 branch references. The compiled file is limited to 8 KiB. CMD-OS BASIC uses its own versioned p-code inside a CBM PRG file and runs through `BASRUN`. QuickBASIC sources may need adaptation to this subset.
+The source limit is 12 KiB. A program can contain up to 256 numbered lines and 256 branch references. The compiled file is limited to 8 KiB. DESK-OS BASIC uses its own versioned p-code inside a CBM PRG file and runs through `BASRUN`. QuickBASIC sources may need adaptation to this subset.

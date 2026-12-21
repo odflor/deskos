@@ -22,7 +22,7 @@ $writes = foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'exampl
     if ($stem.Length -gt 12) { $stem = $stem.Substring(0, 12).TrimEnd('-') }
     $name = $stem + $file.Extension.ToLowerInvariant()
     if ($name -notmatch '^[a-z0-9-]{1,12}\.(mus|str|wds)$' -or $seen.ContainsKey($name)) {
-        throw "Nombre de archivo de musica invalido o repetido: $name"
+        throw "Invalid or duplicate music filename: $name"
     }
     $seen[$name] = $true
     '-write'
@@ -31,7 +31,7 @@ $writes = foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'exampl
 }
 $disk = Join-Path $root 'build\music.d71'
 $c1541 = Join-Path $ViceBin 'c1541.exe'
-if (!(Test-Path -LiteralPath $c1541)) { throw "No se encontro c1541: $c1541" }
+if (!(Test-Path -LiteralPath $c1541)) { throw "c1541 not found: $c1541" }
 New-Item -ItemType Directory -Force (Split-Path -Parent $disk) | Out-Null
-& $c1541 -format 'cmd-os music,mu' d71 $disk @writes
-if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 no pudo crear music.d71.' }
+& $c1541 -format 'desk-os music,mu' d71 $disk @writes
+if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 could not create music.d71.' }

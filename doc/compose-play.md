@@ -1,8 +1,6 @@
 # COMPOSE and PLAY user manual
 
-[Manual en español](compose-play-es.md)
-
-COMPOSE is a Bank 1 SID tracker for the C128's 80-column display. PLAY also runs in Bank 1. Both language editions share the same files.
+COMPOSE is a Bank 1 SID tracker for the C128's 80-column display. PLAY also runs in Bank 1.
 
 ## From sheet music to the grid
 
@@ -34,7 +32,7 @@ Enter a note on the first row of its duration. The `...` cells sustain the previ
    | 0017 | Space | Cuts the F at the end of the measure |
 
 3. Press **F5** or choose **F7 → Song → Preview**. Press **Esc** to return.
-4. Save with **F3** and enter `scale`. At the CMD-OS prompt, run `play scale` to hear the saved song.
+4. Save with **F3** and enter `scale`. At the DESK-OS prompt, run `play scale` to hear the saved song.
 
 A **pattern** contains 32 rows, or two measures in 4/4. The **order** determines which pattern plays at each position in the song. Assign the same pattern to two positions to reuse the notes. Any edits to that pattern affect both positions.
 
@@ -93,6 +91,6 @@ PLAY reads historical SIDPlayer files and looks for `.str` and `.wds` companions
 
 The VICE launchers mount `music.d71` on device 9 (**B:**) and enable the second SID at `$D420`. Try `play b:canon-in-d d420` or `play b:when-a-man d420`. Disk names fit the 16-character limit and keep each song's companion files together.
 
-PLAY supports up to 33 KiB and COMPOSE up to 16 KiB for the combined `.mus`, `.str`, and `.wds` files. Filenames follow the general CMD-OS rules and fit in 16 characters including the extension.
+PLAY supports up to 33 KiB and COMPOSE up to 16 KiB for the combined `.mus`, `.str`, and `.wds` files. Filenames follow the general DESK-OS rules and fit in 16 characters including the extension.
 
 Format reference: [Sidplayer Music File Contents by Dick Thornton](https://svn.code.sf.net/p/vice-emu/code/testprogs/vsid/sidplayer/filestru2.txt).

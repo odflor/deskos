@@ -1,9 +1,7 @@
 param(
     [string] $Cc65Bin = 'D:\temp\cc65\bin',
     [string] $ViceBin = 'D:\temp\GTK3VICE-3.9-win64\bin',
-    [string] $ImageName = '',
-    [ValidateSet('all', 'en', 'es')]
-    [string] $Language = 'all'
+    [string] $ImageName = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,61 +13,40 @@ if (!$PSBoundParameters.ContainsKey('Cc65Bin') -and !(Test-Path "$Cc65Bin\cl65.e
 if (!$PSBoundParameters.ContainsKey('ViceBin') -and !(Test-Path "$ViceBin\c1541.exe")) {
     $ViceBin = 'C:\GTK3VICE-3.7-win32\bin'
 }
-if ($Language -eq 'all') {
-    if ($ImageName) {
-        if ($PSBoundParameters.ContainsKey('Language')) { throw 'ImageName requiere un solo idioma.' }
-        $Language = 'en'
-    } else {
-        foreach ($edition in 'en', 'es') {
-            & $PSCommandPath -Cc65Bin $Cc65Bin -ViceBin $ViceBin -Language $edition
-        }
-        & (Join-Path $projectRoot 'tools\make-music-disk.ps1') -ViceBin $ViceBin
-        return
-    }
-}
-$imageDir = Join-Path $projectRoot 'build'
-$buildDir = $imageDir
+$buildMusic = !$ImageName
+$buildDir = Join-Path $projectRoot 'build'
 $languageId = 1
-$localeFlags = @()
-if ($Language -eq 'es') {
-    $buildDir = Join-Path $imageDir 'es'
-    $languageId = 2
-    $localeFlags = @('-D', 'CMDOS_SPANISH')
-}
-if (!$ImageName) {
-    $ImageName = if ($languageId -eq 1) { 'cmd-os.d71' } else { 'cmd-os-es.d71' }
-}
-$source = Join-Path $projectRoot 'src\cmdos.c'
+if (!$ImageName) { $ImageName = 'desk-os.d71' }
+$source = Join-Path $projectRoot 'src\deskos.c'
 $program = Join-Path $buildDir 'kernel.prg'
 $boot = Join-Path $buildDir 'boot.prg'
 $shell = Join-Path $buildDir 'shell.raw'
 $shellImage = Join-Path $buildDir 'shell.bin'
 $map = Join-Path $buildDir 'boot.map'
 $kernelLabels = Join-Path $buildDir 'kernel.lbl'
-$memoryInclude = Join-Path $buildDir 'cmdos-memory.inc'
-$appCrt0 = Join-Path $projectRoot 'src\runtime\cmdos-app-crt0.s'
-$shellCfg = Join-Path $projectRoot 'cfg\cmdos-shell.cfg'
-$bank1Cfg = Join-Path $projectRoot 'cfg\cmdos-app-bank1.cfg'
-$bank1Crt0 = Join-Path $projectRoot 'src\runtime\cmdos-bank1-crt0.s'
-if ($ImageName -notmatch '^[\w-]+\.d71$') { throw 'Indica un nombre de imagen D71.' }
-$disk = Join-Path $imageDir $ImageName
+$memoryInclude = Join-Path $buildDir 'deskos-memory.inc'
+$appCrt0 = Join-Path $projectRoot 'src\runtime\deskos-app-crt0.s'
+$shellCfg = Join-Path $projectRoot 'cfg\deskos-shell.cfg'
+$bank1Cfg = Join-Path $projectRoot 'cfg\deskos-app-bank1.cfg'
+$bank1Crt0 = Join-Path $projectRoot 'src\runtime\deskos-bank1-crt0.s'
+if ($ImageName -notmatch '^[\w-]+\.d71$') { throw 'Specify a D71 image name.' }
+$disk = Join-Path $buildDir $ImageName
 $bootSector = Join-Path $buildDir 'boot-sector.bin'
 
 New-Item -ItemType Directory -Force $buildDir | Out-Null
 
 $cl65 = Join-Path $Cc65Bin 'cl65.exe'
 foreach ($driver in 'reu', 'geo') {
-    & $cl65 -t c128 -C (Join-Path $projectRoot 'cfg\cmdos-expanded.cfg') `
+    & $cl65 -t c128 -C (Join-Path $projectRoot 'cfg\deskos-expanded.cfg') `
         -o (Join-Path $buildDir "$driver.drv") (Join-Path $projectRoot "src\kernel\expanded-$driver.s")
-    if ($LASTEXITCODE) { throw "CC65 no pudo compilar $driver.drv." }
+    if ($LASTEXITCODE) { throw "CC65 could not compile $driver.drv." }
 }
 $reuDriverSize = (Get-Item (Join-Path $buildDir 'reu.drv')).Length - 2
 $geoDriverSize = (Get-Item (Join-Path $buildDir 'geo.drv')).Length - 2
 
 # A persisted session contains executable code and a saved kernel call context.
-$otherCatalog = if ($languageId -eq 1) { 'es.h' } else { 'en.h' }
 $inputs = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src'), (Join-Path $projectRoot 'cfg') -Recurse -File |
-    Where-Object { $_.Extension -in '.c', '.h', '.s', '.cfg', '.inc' -and $_.Name -ne $otherCatalog } |
+    Where-Object { $_.Extension -in '.c', '.h', '.s', '.cfg', '.inc' } |
     Sort-Object FullName
 $fingerprint = ($inputs | Get-FileHash | ForEach-Object Hash) -join ''
 $fingerprint += (Get-FileHash -LiteralPath $cl65).Hash
@@ -81,70 +58,70 @@ try {
 }
 $tag = [BitConverter]::ToString($digest, 0, 4).Replace('-', '')
 
-$kernelCfg = Join-Path $projectRoot 'cfg\cmdos.cfg'
-& $cl65 -t c128 -Or @localeFlags -D CMDOS_DISPLAY_BOX -D "CMDOS_BUILD_TAG=0x${tag}UL" -C $kernelCfg -m $map -Ln $kernelLabels -o $program `
-    (Join-Path $projectRoot 'src\runtime\cmdos-crt0.s') $source `
-    (Join-Path $projectRoot 'src\lib\cmdosk-tui.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-dispatch.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-disk.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-directory.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-copy.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-swap.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-sessions.c') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-bank1.c') `
+$kernelCfg = Join-Path $projectRoot 'cfg\deskos.cfg'
+& $cl65 -t c128 -Or -D DESKOS_DISPLAY_BOX -D "DESKOS_BUILD_TAG=0x${tag}UL" -C $kernelCfg -m $map -Ln $kernelLabels -o $program `
+    (Join-Path $projectRoot 'src\runtime\deskos-crt0.s') $source `
+    (Join-Path $projectRoot 'src\lib\deskosk-tui.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-dispatch.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-disk.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-directory.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-copy.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-swap.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-sessions.c') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-bank1.c') `
     (Join-Path $projectRoot 'src\kernel\bank1-gate.s') `
     (Join-Path $projectRoot 'src\kernel\reu-volume.c') `
     (Join-Path $projectRoot 'src\kernel\vdc-probe.s')
-if ($LASTEXITCODE -ne 0) { throw "CC65 no pudo compilar CMD-OS." }
+if ($LASTEXITCODE -ne 0) { throw "CC65 could not compile DESK-OS." }
 
 function Get-LinkAddress([string] $Labels, [string] $Symbol) {
     $match = [regex]::Match([IO.File]::ReadAllText($Labels),
         ('(?m)^al ([0-9A-Fa-f]+) \.' + [regex]::Escape($Symbol) + '\s*$'))
-    if (!$match.Success) { throw "Falta $Symbol en $Labels." }
+    if (!$match.Success) { throw "Missing $Symbol in $Labels." }
     return [Convert]::ToInt32($match.Groups[1].Value, 16)
 }
 
-$shellStart = Get-LinkAddress $kernelLabels '_cmdos_shell_start'
-$historyStart = Get-LinkAddress $kernelLabels '_cmdos_shell_history'
-$stackTop = Get-LinkAddress $kernelLabels '_cmdos_kernel_stack_top'
+$shellStart = Get-LinkAddress $kernelLabels '_deskos_shell_start'
+$historyStart = Get-LinkAddress $kernelLabels '_deskos_shell_history'
+$stackTop = Get-LinkAddress $kernelLabels '_deskos_kernel_stack_top'
 $stackStart = $historyStart + 0x50
 $shellBase = '-D,__SHELL_START__=0x{0:X4}' -f $shellStart
 $probe = Join-Path $buildDir 'ramprobe.prg'
-& $cl65 -t c128 -Wl $shellBase -C (Join-Path $projectRoot 'cfg\cmdos-probe.cfg') -o $probe `
+& $cl65 -t c128 -Wl $shellBase -C (Join-Path $projectRoot 'cfg\deskos-probe.cfg') -o $probe `
     (Join-Path $projectRoot 'src\runtime\expanded-probe.s') `
     (Join-Path $projectRoot 'src\kernel\reu.s') `
     (Join-Path $projectRoot 'src\runtime\geo-probe.s')
-if ($LASTEXITCODE) { throw 'CC65 no pudo compilar el detector de memoria expandida.' }
+if ($LASTEXITCODE) { throw 'CC65 could not compile the expanded memory probe.' }
 $probeSize = (Get-Item -LiteralPath $probe).Length - 2
-& $cl65 -t c128 -O @localeFlags -Wl $shellBase -Wl '-D,__STACKSIZE__=0x0380' -C $shellCfg -o $shell `
+& $cl65 -t c128 -O -Wl $shellBase -Wl '-D,__STACKSIZE__=0x0380' -C $shellCfg -o $shell `
     (Join-Path $projectRoot 'src\apps\shell.c') $appCrt0
-if ($LASTEXITCODE -ne 0) { throw 'CC65 no pudo compilar el interprete.' }
+if ($LASTEXITCODE -ne 0) { throw 'CC65 could not compile the shell.' }
 $shellSize = (Get-Item -LiteralPath $shell).Length
 [IO.File]::WriteAllBytes($shellImage, [byte[]](@($languageId) + [IO.File]::ReadAllBytes($shell)))
 
 $kernelSize = (Get-Item -LiteralPath $program).Length - 2
-& $cl65 -t c128 -O @localeFlags -D "KERNEL_IMAGE_SIZE=$kernelSize" -D "SHELL_IMAGE_SIZE=$shellSize" `
-    -D ('CMDOS_SHELL_START=0x{0:X4}u' -f $shellStart) `
+& $cl65 -t c128 -O -D "KERNEL_IMAGE_SIZE=$kernelSize" -D "SHELL_IMAGE_SIZE=$shellSize" `
+    -D ('DESKOS_SHELL_START=0x{0:X4}u' -f $shellStart) `
     -D "REU_DRIVER_SIZE=$reuDriverSize" -D "GEO_DRIVER_SIZE=$geoDriverSize" -D "EXPANDED_PROBE_SIZE=$probeSize" `
-    -C (Join-Path $projectRoot 'cfg\cmdos-boot.cfg') -o $boot `
-    (Join-Path $projectRoot 'src\runtime\cmdos-boot-crt0.s') `
-    (Join-Path $projectRoot 'src\kernel\cmdosk-keyboard.s') `
-    (Join-Path $projectRoot 'src\runtime\cmdos-boot.c')
-if ($LASTEXITCODE -ne 0) { throw 'CC65 no pudo compilar BOOT.' }
+    -C (Join-Path $projectRoot 'cfg\deskos-boot.cfg') -o $boot `
+    (Join-Path $projectRoot 'src\runtime\deskos-boot-crt0.s') `
+    (Join-Path $projectRoot 'src\kernel\deskosk-keyboard.s') `
+    (Join-Path $projectRoot 'src\runtime\deskos-boot.c')
+if ($LASTEXITCODE -ne 0) { throw 'CC65 could not compile BOOT.' }
 
 # Extract the segment table; LOADADDR is the PRG file prefix, not a RAM segment.
 $mapText = [IO.File]::ReadAllText($map)
 $segmentTable = [regex]::Match($mapText, '(?ms)^Segment list:\s*\r?\n(.*?)^Exports list').Groups[1].Value
 $segments = [regex]::Matches($segmentTable, '(?m)^([A-Z][A-Z0-9_]*)[ \t]+([0-9A-F]{6})[ \t]+([0-9A-F]{6})[ \t]+([0-9A-F]{6})[ \t]+[0-9A-F]{5}\s*$')
 if ('STARTUP' -notin @($segments | ForEach-Object { $_.Groups[1].Value })) {
-    throw 'No se pudo leer la tabla de segmentos de boot.map.'
+    throw 'Cannot read the segment table in boot.map.'
 }
 $memoryRows = foreach ($segment in $segments) {
     $name, $start, $end, $size = $segment.Groups[1..4].Value
     if ($name -ne 'LOADADDR' -and $size -ne '000000') {
         $endAddress = [Convert]::ToInt32($end, 16)
         if ($endAddress -ge $shellStart) {
-            throw "El segmento $name del kernel invade la zona del interprete."
+            throw "Kernel segment $name overlaps the shell."
         }
         '    {{ "{0}", 0x{1}, 0x{2}, 0 }},' -f $name, $start, $end
     }
@@ -155,7 +132,7 @@ $memoryRows += @(
     ('    {{ TXT_MEM_SHELL_WINDOW, 0x{0:X4}, 0x{1:X4}, 0 }},' -f $shellStart, ($historyStart - 1))
     ('    {{ "HISTORY", 0x{0:X4}, 0x{1:X4}, 0 }},' -f $historyStart, ($stackStart - 1))
     ('    {{ TXT_MEM_KERNEL_STACK, 0x{0:X4}, 0x{1:X4}, 0 }},' -f $stackStart, ($stackTop - 1))
-    # The boot loader runs in this range before releasing it to CMD-OS.
+    # The boot loader runs in this range before releasing it to DESK-OS.
     ('    {{ TXT_MEM_FREE, 0x{0:X4}, 0xBFFF, 1 }},' -f $stackTop)
 )
 Set-Content -LiteralPath $memoryInclude -Value ($memoryRows | Sort-Object {
@@ -166,9 +143,9 @@ function Get-AppRamSize([string] $Labels, [int] $LoadAddress) {
     return (Get-LinkAddress $Labels '__APP_STACK_TOP__') - $LoadAddress
 }
 
-$tuiDisplay = Join-Path $projectRoot 'src\lib\cmdosk-tui.c'
+$tuiDisplay = Join-Path $projectRoot 'src\lib\deskosk-tui.c'
 $tuiDialogs = Join-Path $projectRoot 'src\lib\tui-service.c'
-$tuiMenus = @('cmdosk-menu.c', 'cmdosk-picker.c', 'cmdosk-picker-filter.s' | ForEach-Object {
+$tuiMenus = @('deskosk-menu.c', 'deskosk-picker.c', 'deskosk-picker-filter.s' | ForEach-Object {
     Join-Path $projectRoot "src\lib\$_"
 })
 $musicSource = Join-Path $projectRoot 'src\apps\music.c'
@@ -187,11 +164,11 @@ foreach ($app in 'hello', 'mem', 'copy', 'chkdsk', 'help', 'run128', 'run64') {
     if ($app -in 'run128', 'run64') {
         $appSource = Join-Path $projectRoot 'src\apps\run-native.c'
         $mode = $app.Substring(3)
-        $extraSources += Join-Path $projectRoot "src\runtime\cmdos-native$mode.s"
-        if ($app -eq 'run64') { $appFlags = @('-D', 'CMDOS_RUN64') }
+        $extraSources += Join-Path $projectRoot "src\runtime\deskos-native$mode.s"
+        if ($app -eq 'run64') { $appFlags = @('-D', 'DESKOS_RUN64') }
     }
-    & $cl65 -t c128 -O @localeFlags @appFlags -Wa '-D,CMDOS_APP_INITLIB=1' -I $buildDir -C $bank1Cfg -Ln $labels -o $appRaw $appSource $bank1Crt0 @extraSources
-    if ($LASTEXITCODE -ne 0) { throw "CC65 no pudo compilar la aplicacion $app." }
+    & $cl65 -t c128 -O @appFlags -Wa '-D,DESKOS_APP_INITLIB=1' -I $buildDir -C $bank1Cfg -Ln $labels -o $appRaw $appSource $bank1Crt0 @extraSources
+    if ($LASTEXITCODE -ne 0) { throw "CC65 could not compile application $app." }
 
     & (Join-Path $projectRoot 'tools\make-cmd-program.ps1') `
         -InputFile $appRaw -OutputFile $appCmd -Bank BANK1 -LoadAddress 0x1000 -RamSize (Get-AppRamSize $labels 0x1000) -LanguageId $languageId -KeepScreen
@@ -213,7 +190,7 @@ foreach ($app in 'edit', 'compose', 'basic', 'basrun', 'play') {
         $linkFlags = @('-Wl', '-D,__STACKSIZE__=0x01C0')
     } elseif ($app -eq 'basic') {
         $source = Join-Path $projectRoot 'src\apps\edit.c'
-        $appFlags = @('-D', 'CMDOS_BASIC_EDITOR')
+        $appFlags = @('-D', 'DESKOS_BASIC_EDITOR')
         $extraSources += @((Join-Path $projectRoot 'src\apps\basic-compile.c'), (Join-Path $projectRoot 'src\apps\basic-vm.c'))
     } elseif ($app -eq 'play') {
         $extraSources = @($musicSource, $sidplayerSource)
@@ -226,24 +203,24 @@ foreach ($app in 'edit', 'compose', 'basic', 'basrun', 'play') {
     $extraSources += $tuiDisplay
     if ($app -in 'edit', 'basic', 'compose') {
         $extraSources += @($tuiDialogs) + $tuiMenus
-        $appFlags += @('-D', 'CMDOS_DISPLAY_BOX')
+        $appFlags += @('-D', 'DESKOS_DISPLAY_BOX')
     }
-    & $cl65 -t c128 -O @localeFlags @linkFlags @appFlags -C $bank1Cfg -Ln $labels -o $appRaw `
+    & $cl65 -t c128 -O @linkFlags @appFlags -C $bank1Cfg -Ln $labels -o $appRaw `
         $source $bank1Crt0 @extraSources
-    if ($LASTEXITCODE -ne 0) { throw "CC65 no pudo compilar $app." }
+    if ($LASTEXITCODE -ne 0) { throw "CC65 could not compile $app." }
     & (Join-Path $projectRoot 'tools\make-cmd-program.ps1') `
         -InputFile $appRaw -OutputFile $appCmd -Bank BANK1 -LoadAddress 0x1000 `
         -RamSize (Get-AppRamSize $labels 0x1000) -LanguageId $languageId @packageFlags
 }
 
-& $cl65 -t c128 -C (Join-Path $projectRoot 'cfg\cmdos-boot-sector.cfg') -o $bootSector `
-    (Join-Path $projectRoot 'src\runtime\cmdos-boot-sector.s')
-if ($LASTEXITCODE -ne 0) { throw 'CC65 no pudo compilar el sector de autoboot.' }
+& $cl65 -t c128 -C (Join-Path $projectRoot 'cfg\deskos-boot-sector.cfg') -o $bootSector `
+    (Join-Path $projectRoot 'src\runtime\deskos-boot-sector.s')
+if ($LASTEXITCODE -ne 0) { throw 'CC65 could not compile the autoboot sector.' }
 
 if (Test-Path $disk) { Remove-Item -LiteralPath $disk -Force }
 $c1541 = Join-Path $viceBin 'c1541.exe'
-& $c1541 -format 'cmd-os,co' d71 $disk
-if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 no pudo formatear la imagen D71.' }
+& $c1541 -format 'desk-os,co' d71 $disk
+if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 could not format the D71 image.' }
 & (Join-Path $projectRoot 'tools\make-boot-sector.ps1') -DiskImage $disk -BootSector $bootSector
 
 & $c1541 -attach $disk `
@@ -267,7 +244,7 @@ if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 no pudo formatear la imagen D71.' }
     -write (Join-Path $projectRoot 'examples\basic\circuit.bas') circuit.bas `
     -write (Join-Path $projectRoot 'examples\basic\sky-arc.bas') sky-arc.bas `
     -write (Join-Path $buildDir 'play.cmd') play.cmd
-if ($LASTEXITCODE -ne 0) { throw "VICE c1541 no pudo crear la imagen D71." }
+if ($LASTEXITCODE -ne 0) { throw "VICE c1541 could not create the D71 image." }
 
 # c1541 -write imports raw host files as PRG. Mark the BASIC sources as SEQ
 # in the directory, leaving their byte streams and block chains intact.
@@ -291,9 +268,9 @@ while (!$visited.ContainsKey($sector) -and $sector -gt 0 -and $sector -lt 19) {
     if ($image[$block] -ne 18) { break }
     $sector = [int]$image[$block + 1]
 }
-if ($sourceNames.Count) { throw "Faltan fuentes BASIC en el directorio D71: $sourceNames" }
+if ($sourceNames.Count) { throw "Missing BASIC files in the D71 directory: $sourceNames" }
 [IO.File]::WriteAllBytes($disk, $image)
 
-Write-Host "Imagen creada: $disk"
-if ($Language -eq 'es') { Write-Host 'Arranque de VICE: run-vice-es' }
-else { Write-Host 'Arranque de VICE: run-vice' }
+Write-Host "Image created: $disk"
+Write-Host 'Launch VICE with run-vice'
+if ($buildMusic) { & (Join-Path $projectRoot 'tools\make-music-disk.ps1') -ViceBin $ViceBin }

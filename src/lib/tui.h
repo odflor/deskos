@@ -1,9 +1,9 @@
-#ifndef CMDOS_TUI_H
-#define CMDOS_TUI_H
+#ifndef DESKOS_TUI_H
+#define DESKOS_TUI_H
 
 #include <conio.h>
-#include "../kernel/cmdosk-abi.h"
-#include "../kernel/cmdosk-memory.h"
+#include "../kernel/deskosk-abi.h"
+#include "../kernel/deskosk-memory.h"
 
 void krnl_tui_reset(void);
 #define krnl_tui_clear() do { krnl_tui_reset(); cursor(0); } while (0)

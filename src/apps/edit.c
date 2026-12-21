@@ -4,34 +4,22 @@
 #include <conio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "file-progress.h"
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #include "basic-code.h"
 #define CAPACITY (9u * 1024u)
 #define SOURCE_EXT ".bas"
-#define SAVE_TEMP "cmdos-bas.tmp"
-#define SAVE_BACKUP "cmdos-bas.bak"
-#define COMPILE_TEMP "cmdos-prg.tmp"
-#define COMPILE_BACKUP "cmdos-prg.bak"
+#define SAVE_TEMP "deskos-bas.tmp"
+#define SAVE_BACKUP "deskos-bas.bak"
+#define COMPILE_TEMP "deskos-prg.tmp"
+#define COMPILE_BACKUP "deskos-prg.bak"
 #define KEY_COMPILE 2
 #define KEY_RUN 18
 static unsigned char compiled[BASIC_CODE_LIMIT];
 static char compile_status[40];
-#if CMDOS_LANGUAGE_ID == 2
-#define EDIT_BAR " Archivo   Edicion   Run       Ayuda    CMD-OS / BASIC        F7 MENU"
-#define COMPILE_MENU "Compilar Ctrl+B\0"
-#define RUN_MENU "Ejecutar Ctrl+R\0"
-#define NAV_MENU "Inicio linea F6\0Fin linea F8\0Inicio programa F2\0Fin programa F4\0"
-#define BASIC_HELP_TITLE " Ayuda de BASIC"
-#define COMPILE_HELP " Ctrl+B Compilar   Ctrl+R Compilar y ejecutar"
-#define BASIC_FILE_HELP " F3 Guarda .bas"
-#define COMPILE_ERROR "Error en linea "
-#define COMPILE_NAME "Guarda el .bas con F3."
-#define COMPILE_DONE "Compilado: "
-#else
-#define EDIT_BAR " File      Edit      Run       Help     CMD-OS / BASIC        F7 MENU"
+#define EDIT_BAR " File      Edit      Run       Help     DESK-OS / BASIC        F7 MENU"
 #define COMPILE_MENU "Compile Ctrl+B\0"
 #define RUN_MENU "Run Ctrl+R\0"
 #define NAV_MENU "Line start F6\0Line end F8\0Program start F2\0Program end F4\0"
@@ -41,12 +29,11 @@ static char compile_status[40];
 #define COMPILE_ERROR "Error at line "
 #define COMPILE_NAME "Save the .bas source with F3."
 #define COMPILE_DONE "Compiled: "
-#endif
 #else
 #define CAPACITY (28u * 1024u)
 #define SOURCE_EXT ".txt"
-#define SAVE_TEMP "cmdos-edit.tmp"
-#define SAVE_BACKUP "cmdos-edit.bak"
+#define SAVE_TEMP "deskos-edit.tmp"
+#define SAVE_BACKUP "deskos-edit.bak"
 #define EDIT_BAR TXT_EDIT_BAR
 #endif
 #define NO_SELECTION 0xffffu
@@ -76,7 +63,7 @@ static unsigned char dirty;
 static unsigned char active_device, document_device, file_device;
 static unsigned char fast_edit, edit_y;
 static unsigned int edit_row, edit_end;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #define STATUS_ROW 22
 #define SIZE_ROW 23
 #define CURSOR_ONLY 2
@@ -170,7 +157,7 @@ static void move_to(unsigned int position)
 
 static unsigned int row_end(unsigned int start)
 {
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     unsigned int size = length();
     unsigned int count, before_gap;
     const unsigned char* found;
@@ -249,7 +236,7 @@ static void page(unsigned char down)
 {
     unsigned char rows = ROWS;
     unsigned int before;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     unsigned int previous, current, seek = 0;
     unsigned char visible_row = edit_y - DOCUMENT_TOP;
 #endif
@@ -258,7 +245,7 @@ static void page(unsigned char down)
         before = head;
         vertical(down);
     } while (head != before && --rows);
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     current = cursor_row(0, &previous);
     top = 0;
     while (seek < current) {
@@ -394,7 +381,7 @@ static void render_document(void)
             edit_end = end;
             edit_y = y;
         }
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         if (end < length()) {
             row = end + (byte_at(end) == CH_ENTER);
         } else {
@@ -412,7 +399,7 @@ static void render(void)
 {
     char line[79];
     unsigned int column;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     unsigned int size = length();
     unsigned char marked = selection != NO_SELECTION;
 
@@ -431,7 +418,7 @@ static void render(void)
         }
         render_document();
     }
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     if (!fast_edit || !screen[STATUS_ROW][CACHE_VALID] || displayed_status != status) {
         strcpy(line, TXT_EDIT_FILENAME);
         strcat(line, filename[0] ? filename : TXT_EDIT_UNNAMED);
@@ -468,7 +455,7 @@ static void render(void)
     gotoxy(column < COLUMNS ? (unsigned char)column : COLUMNS - 1, edit_y);
 }
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 static void move_cursor(unsigned int position)
 {
     if (selection == NO_SELECTION && screen[edit_y][CACHE_VALID] &&
@@ -507,13 +494,13 @@ static void show_help(unsigned char about)
     unsigned char row;
 
     if (about) {
-#ifdef CMDOS_BASIC_EDITOR
-        popup(" BASIC - Command-OS", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
+#ifdef DESKOS_BASIC_EDITOR
+        popup(" BASIC - Desktop Operating System", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
 #else
-        popup(" EDIT - Command-OS", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
+        popup(" EDIT - Desktop Operating System", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
 #endif
     } else {
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         krnl_tui_box(10, 5, 60, 14, BASIC_HELP_TITLE, TXT_RETURN_KEY);
 #else
         krnl_tui_box(10, 5, 60, 13, TXT_EDIT_HELP_TITLE, TXT_RETURN_KEY);
@@ -521,7 +508,7 @@ static void show_help(unsigned char about)
         for (row = 0; row < sizeof(lines) / sizeof(lines[0]); ++row) {
             draw(11, row + 7, 58, KRNL_TUI_POPUP, lines[row]);
         }
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         draw(11, 15, 58, KRNL_TUI_POPUP, COMPILE_HELP);
         draw(11, 16, 58, KRNL_TUI_POPUP, BASIC_FILE_HELP);
         screen[18][CACHE_VALID] = 0;
@@ -540,7 +527,7 @@ static unsigned char discard(void)
     }
     popup(TXT_EDIT_UNSAVED, TXT_EDIT_DISCARD, TXT_YES_NO_KEYS, 0);
     answer = key();
-    return answer == CMDOS_YES_LOWER || answer == CMDOS_YES_UPPER;
+    return answer == DESKOS_YES_LOWER || answer == DESKOS_YES_UPPER;
 }
 
 static unsigned char complete_name(char* name);
@@ -559,7 +546,7 @@ static unsigned char browse_name(char* name)
         return 0;
     }
     strcpy(name, (char*)KRNL_REQUEST.data);
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     if (!strchr(name, '.') || !complete_name(name)) {
         status = TXT_EDIT_BAD_NAME;
         return 0;
@@ -576,7 +563,7 @@ static unsigned char complete_name(char* name)
         if (strlen(name) + sizeof(SOURCE_EXT) - 1 > FILENAME_MAX) return 0;
         strcat(name, SOURCE_EXT);
     }
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     return strcasecmp(strchr(name, '.'), SOURCE_EXT) == 0;
 #else
     return 1;
@@ -598,7 +585,7 @@ static unsigned char ask_name(const char* title, char* name, const char* suggest
     return 0;
 }
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 static unsigned char open_typed(const char* name, unsigned char write, unsigned char type)
 #else
 static unsigned char open_file(const char* name, unsigned char write)
@@ -606,7 +593,7 @@ static unsigned char open_file(const char* name, unsigned char write)
 {
     strcpy((char*)KRNL_REQUEST.data, name);
     KRNL_REQUEST.y = file_device;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     KRNL_REQUEST.style = type;
 #else
     KRNL_REQUEST.style = CBM_T_SEQ;
@@ -615,7 +602,7 @@ static unsigned char open_file(const char* name, unsigned char write)
     return KRNL_REQUEST.x;
 }
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 static unsigned char open_file(const char* name, unsigned char write)
 {
     return open_typed(name, write, CBM_T_SEQ);
@@ -716,10 +703,10 @@ static unsigned char confirm_replace(void)
     unsigned char answer;
     popup(TXT_EDIT_REPLACE, TXT_EDIT_REPLACE_ASK, TXT_YES_NO_KEYS, 0);
     answer = key();
-    return answer == CMDOS_YES_LOWER || answer == CMDOS_YES_UPPER;
+    return answer == DESKOS_YES_LOWER || answer == DESKOS_YES_UPPER;
 }
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 static unsigned char publish(const char* name, unsigned char replace,
                              const unsigned char* bytes, unsigned int size)
 {
@@ -744,7 +731,7 @@ static void save_document(unsigned char save_as)
 #define temporary SAVE_TEMP
 #define backup SAVE_BACKUP
 #endif
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     start_progress(name, bytes ? 3 : 1);
 #define SAVE_FAILURE return 0
     if (strcmp(name, temporary) == 0 || strcmp(name, backup) == 0 ||
@@ -758,7 +745,7 @@ static void save_document(unsigned char save_as)
         status = TXT_EDIT_TEMP_FAILED;
         SAVE_FAILURE;
     }
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     while (offset < size) {
         count = 0;
         while (count < KRNL_BUFFER_SIZE && offset < size) {
@@ -807,14 +794,14 @@ static void save_document(unsigned char save_as)
         status = TXT_EDIT_SAVE_FAILED;
         SAVE_FAILURE;
     }
-#ifndef CMDOS_BASIC_EDITOR
+#ifndef DESKOS_BASIC_EDITOR
     strcpy(filename, name);
     document_device = file_device;
     dirty = 0;
 #endif
     result = backed_up ? disk_command("s0:", backup, 0) : 0;
     status = result > 1 ? TXT_EDIT_BACKUP_REMAINS : TXT_EDIT_SAVED;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     return result > 1 ? 2 : 1;
 #else
 #undef temporary
@@ -823,7 +810,7 @@ static void save_document(unsigned char save_as)
 #undef SAVE_FAILURE
 }
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 static void save_document(unsigned char save_as)
 {
     char name[FILENAME_MAX + 1];
@@ -912,7 +899,7 @@ static void compile_document(unsigned char execute)
 static unsigned char menu(void)
 {
     static const unsigned char definition[] =
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         "\x04\x00\x06" TXT_EDIT_MENU_FILE
         "\x0a\x0d" NAV_MENU TXT_EDIT_MENU_PAGES TXT_EDIT_MENU_EDIT
         "\x14\x02" COMPILE_MENU RUN_MENU
@@ -925,12 +912,12 @@ static unsigned char menu(void)
     static const unsigned char actions[] = {
         0,
         MENU_NEW, CH_F1, CH_F3, MENU_SAVE_AS, 0, MENU_EXIT,
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         CH_F6, CH_F8, CH_F2, CH_F4,
 #endif
         KEY_PAGE_UP, KEY_PAGE_DOWN,
         0, CH_F5, KEY_COPY, KEY_CUT, KEY_PASTE, 0, CH_DEL,
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         KEY_COMPILE, KEY_RUN,
 #endif
         MENU_HELP, MENU_ABOUT
@@ -996,7 +983,7 @@ int main(void)
             }
         }
         switch (value) {
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
             case KEY_COMPILE: compile_document(0); break;
             case KEY_RUN: compile_document(1); break;
 #endif
@@ -1020,7 +1007,7 @@ int main(void)
             case CH_ESC: selection = NO_SELECTION; break;
             case 9:
                 if (tail - head >= 4) {
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
                     fast_edit = selection == NO_SELECTION && screen[edit_y][CACHE_VALID] &&
                                 edit_end - edit_row < COLUMNS - 4;
                     if (fast_edit) edit_end += 4;
@@ -1042,7 +1029,7 @@ int main(void)
                     fast_edit = selection == NO_SELECTION &&
                                     screen[DOCUMENT_TOP][CACHE_VALID] &&
                                 head > edit_row && edit_end - edit_row < COLUMNS;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
                     if (fast_edit) --edit_end;
 #endif
                     --head;
@@ -1057,7 +1044,7 @@ int main(void)
                                     screen[DOCUMENT_TOP][CACHE_VALID] &&
                                     value != CH_ENTER && value != 10 &&
                                     edit_end - edit_row < COLUMNS - 1;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
                         if (fast_edit) ++edit_end;
 #endif
                         document[head++] = value == 10 ? CH_ENTER : value;

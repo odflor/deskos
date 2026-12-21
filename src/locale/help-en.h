@@ -1,5 +1,5 @@
 #define HELP_COMMANDS \
-    "Command-OS - CONSOLE AND DRIVES\r\n" \
+    "Desktop Operating System - CONSOLE AND DRIVES\r\n" \
     "\r\n" \
     "A: to D: select IEC devices 8 to 11. M: selects Expanded Memory.\r\n" \
     "Prefix external commands with the drive, for example A:COMPOSE demo.\r\n" \
@@ -13,7 +13,7 @@
     "EXIT checks for suspended sessions before shutdown.\r\n"
 
 #define HELP_FILES \
-    "Command-OS - FILES\r\n" \
+    "Desktop Operating System - FILES\r\n" \
     "\r\n" \
     "DIR [drive:][pattern] [/B] [/W] [/P]\r\n" \
     "  /B names only, /W columns, /P pause between pages.\r\n" \
@@ -31,11 +31,11 @@
     "* matches several characters. ? matches one character.\r\n"
 
 #define HELP_PROGRAMS \
-    "Command-OS - PROGRAMS AND BATCH FILES\r\n" \
+    "Desktop Operating System - PROGRAMS AND BATCH FILES\r\n" \
     "\r\n" \
     "RUN [drive:]name [args] or just type the name.\r\n" \
-    "Without an extension, CMD-OS checks .bat, .cmd and .prg in that order.\r\n" \
-    "A PRG with the CMD-OS BASIC header runs through BASRUN.\r\n" \
+    "Without an extension, DESK-OS checks .bat, .cmd and .prg in that order.\r\n" \
+    "A PRG with the DESK-OS BASIC header runs through BASRUN.\r\n" \
     "BASRUN [drive:]name[.prg] runs compiled BASIC. Esc stops it.\r\n" \
     "\r\n" \
     "Store batch files as SEQ with a .bat extension.\r\n" \
@@ -43,13 +43,13 @@
     "Use %0 to %9 for arguments and @ to hide a line from the echo.\r\n" \
     "A batch can run a BASIC PRG by name. Enter resumes after BASRUN.\r\n" \
     "\r\n" \
-    "RUN128 and RUN64 leave CMD-OS to launch a native PRG.\r\n" \
+    "RUN128 and RUN64 leave DESK-OS to launch a native PRG.\r\n" \
     "RUN128 [drive:]file [BASIC|decimal address] runs in C128 mode.\r\n" \
     "RUN64  [drive:]file [BASIC|decimal address] runs in C64 mode.\r\n" \
     "Quote native names with spaces, for example RUN64 B:\"my game.prg\".\r\n"
 
 #define HELP_EDIT \
-    "Command-OS - EDIT AND FILE DIALOGS\r\n" \
+    "Desktop Operating System - EDIT AND FILE DIALOGS\r\n" \
     "\r\n" \
     "EDIT [file] opens a SEQ file. Default extension: .txt. Limit: 31 KiB.\r\n" \
     "F7 opens menus. Use arrows, Enter to choose and Esc to close.\r\n" \
@@ -67,7 +67,7 @@
     "Open and Save show a shared multicolor progress bar.\r\n"
 
 #define HELP_BASIC \
-    "Command-OS - BASIC AND BASRUN\r\n" \
+    "Desktop Operating System - BASIC AND BASRUN\r\n" \
     "\r\n" \
     "BASIC [file.bas] edits SEQ source. Default extension: .bas.\r\n" \
     "Give a new source a name with F3 before compiling.\r\n" \
@@ -85,7 +85,7 @@
     "Examples: BASIC circuit.bas and BASIC sky-arc.bas.\r\n"
 
 #define HELP_MUSIC \
-    "Command-OS - COMPOSE AND PLAY\r\n" \
+    "Desktop Operating System - COMPOSE AND PLAY\r\n" \
     "\r\n" \
     "COMPOSE and PLAY run in Bank 1. PLAY loads up to 33 KiB per song.\r\n" \
     "COMPOSE [song.mus] opens a historic SIDPlayer tune on the active drive.\r\n" \
@@ -105,7 +105,7 @@
     "Example: PLAY B:canon-in-d D420. Esc or STOP ends playback.\r\n"
 
 #define HELP_MEMORY \
-    "Command-OS - EXPANDED MEMORY AND SESSIONS\r\n" \
+    "Desktop Operating System - EXPANDED MEMORY AND SESSIONS\r\n" \
     "\r\n" \
     "FORMAT M: initializes REU or GeoRAM/NeoRAM. /F allows reformatting.\r\n" \
     "M: selects Expanded Memory. It stores files and .swp sessions.\r\n" \

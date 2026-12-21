@@ -57,7 +57,7 @@ static unsigned char confirm(const char* title, const char* prompt)
 
     popup(title, prompt, TXT_YES_NO_KEYS, 0);
     answer = key();
-    return answer == CMDOS_YES_LOWER || answer == CMDOS_YES_UPPER;
+    return answer == DESKOS_YES_LOWER || answer == DESKOS_YES_UPPER;
 }
 
 static unsigned char discard(void)

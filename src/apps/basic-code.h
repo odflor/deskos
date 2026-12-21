@@ -1,5 +1,5 @@
-#ifndef CMDOS_BASIC_CODE_H
-#define CMDOS_BASIC_CODE_H
+#ifndef DESKOS_BASIC_CODE_H
+#define DESKOS_BASIC_CODE_H
 
 #define BASIC_CODE_LIMIT 8192
 #define BASIC_HEADER "\x00\x10\x43\x42\x50\x01"
@@ -11,7 +11,7 @@ typedef struct {
     unsigned int line, offset;
 } BasicLabel;
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #define BASIC_EDITOR_ARRAYS 7
 union BasicWorkspace {
     struct {

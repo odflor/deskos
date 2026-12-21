@@ -2,24 +2,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "../locale/locale.h"
 
 #define NATIVE_LINE ((char*)0x0B00)
 #define IEC_STATUS (*(volatile unsigned char*)0x90)
 
-#ifdef CMDOS_RUN64
+#ifdef DESKOS_RUN64
 #define BASIC_LOAD_ADDRESS 0x0801
 #define RAW_MIN_ADDRESS BASIC_LOAD_ADDRESS
 #define NATIVE_USAGE TXT_RUN64_USAGE
 #define NATIVE_PRG TXT_RUN64_PRG
-extern const unsigned char cmdos_native64[], cmdos_native64_size[];
+extern const unsigned char deskos_native64[], deskos_native64_size[];
 #else
 #define BASIC_LOAD_ADDRESS 0x1C01
 #define RAW_MIN_ADDRESS 0x1300
 #define NATIVE_USAGE TXT_RUN128_USAGE
 #define NATIVE_PRG TXT_RUN128_PRG
-extern const unsigned char cmdos_native128[], cmdos_native128_size[];
+extern const unsigned char deskos_native128[], deskos_native128_size[];
 #endif
 
 static void call(unsigned char operation)
@@ -85,21 +85,21 @@ int main(void)
         entry = address;
     }
     if (entry && (address < RAW_MIN_ADDRESS || entry < address)) goto bad_file;
-#ifdef CMDOS_RUN64
+#ifdef DESKOS_RUN64
     if (entry >= 0xD000u) goto bad_file;
 #endif
 
     call(KRNL_NATIVE_EXIT);
     if (!KRNL_REQUEST.result) return 1;
-#ifdef CMDOS_RUN64
+#ifdef DESKOS_RUN64
     NATIVE_LINE[0] = device;
     NATIVE_LINE[1] = length;
     NATIVE_LINE[2] = (unsigned char)entry;
     NATIVE_LINE[3] = (unsigned int)entry >> 8;
     memcpy(NATIVE_LINE + 4, name, length);
-    stage(KRNL_NATIVE_64_FIRST, cmdos_native64, KRNL_BUFFER_SIZE);
-    stage(KRNL_NATIVE_64_SECOND, cmdos_native64 + KRNL_BUFFER_SIZE,
-          (unsigned int)cmdos_native64_size - KRNL_BUFFER_SIZE);
+    stage(KRNL_NATIVE_64_FIRST, deskos_native64, KRNL_BUFFER_SIZE);
+    stage(KRNL_NATIVE_64_SECOND, deskos_native64 + KRNL_BUFFER_SIZE,
+          (unsigned int)deskos_native64_size - KRNL_BUFFER_SIZE);
     stage(KRNL_NATIVE_64_ENTER, 0, 0);
 #else
     if (entry) {
@@ -108,7 +108,7 @@ int main(void)
     } else {
         sprintf(NATIVE_LINE, "run\"%s\",u%u", name, device);
     }
-    stage(KRNL_NATIVE_128_CODE, cmdos_native128, (unsigned int)cmdos_native128_size);
+    stage(KRNL_NATIVE_128_CODE, deskos_native128, (unsigned int)deskos_native128_size);
     stage(KRNL_NATIVE_128_ENTER, 0, 0);
 #endif
     return 0;

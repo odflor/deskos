@@ -5,4 +5,4 @@ param(
     [string[]] $ViceArguments
 )
 
-& (Join-Path $PSScriptRoot 'run-vice.ps1') @PSBoundParameters -Language en -Expansion reu
+& (Join-Path $PSScriptRoot 'run-vice.ps1') @PSBoundParameters -Expansion reu

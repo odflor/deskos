@@ -2,7 +2,7 @@
 .include "zeropage.inc"
 
 .export _krnl_bank1_gate, _bank1_gate_size, _krnl_bank1_store, _krnl_bank1_fetch, _krnl_bank1_run
-.export _krnl_bank1_capture_context, _krnl_bank1_resume, _cmdosk_context, _bank1_suspend_pending
+.export _krnl_bank1_capture_context, _krnl_bank1_resume, _deskosk_context, _bank1_suspend_pending
 .export _krnl_aux_fetch, _krnl_aux_store
 .import _krnl_service_dispatch
 
@@ -20,7 +20,7 @@ bank1 = MMU_CFG_CC65 | $40  ; Same ROM/I/O map, with Bank 1 RAM.
 .assert zpspace = 26, error, "Update KRNL_CONTEXT_SIZE for this cc65 zero-page layout"
 
 .bss
-_cmdosk_context:
+_deskosk_context:
 context_sp:     .res 1
 context_map:    .res 1
 context_zp:     .res zpspace

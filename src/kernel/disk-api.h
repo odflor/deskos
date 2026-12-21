@@ -1,5 +1,5 @@
-#ifndef CMDOS_DISK_API_H
-#define CMDOS_DISK_API_H
+#ifndef DESKOS_DISK_API_H
+#define DESKOS_DISK_API_H
 
 unsigned char krnl_file_open(unsigned char device, const char* name,
                              unsigned char type, unsigned char write,

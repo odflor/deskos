@@ -2,7 +2,7 @@
 #include <string.h>
 
 #define MAX_LABELS BASIC_MAX_LABELS
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 union BasicWorkspace basic_workspace;
 #define labels basic_workspace.compiler.labels
 #define jumps basic_workspace.compiler.jumps

@@ -4,12 +4,12 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
-#include "../kernel/cmdosk-memory.h"
+#include "../kernel/deskosk-abi.h"
+#include "../kernel/deskosk-memory.h"
 #include "dos-path.h"
-#include "../runtime/cmdos-branding.h"
+#include "../runtime/deskos-branding.h"
 
-#define CMDLINE_SIZE CMDOS_SHELL_HISTORY_SIZE
+#define CMDLINE_SIZE DESKOS_SHELL_HISTORY_SIZE
 #define REU_DRIVE 0
 
 static unsigned char current_drive, volume_slots, volume_mounted;
@@ -95,8 +95,8 @@ static void print_drive(void)
 static void show_version(void)
 {
     static const char* const details[] = {
-        "CMD-OS " CMDOS_VERSION,
-        "-------------------",
+        "DESK-OS " DESKOS_VERSION,
+        "---------------",
         TXT_VER_HOST,
         "CPU: MOS 8502 @ 2 MHz",
         TXT_VER_VIDEO,
@@ -115,11 +115,11 @@ static void show_version(void)
         KRNL_REQUEST.style = 0;
         call(KRNL_CONSOLE_POSITION);
         KRNL_REQUEST.x = 0;
-        KRNL_REQUEST.count = CMDOS_LOGO_WIDTH;
+        KRNL_REQUEST.count = DESKOS_LOGO_WIDTH;
         KRNL_REQUEST.style = KRNL_TUI_ACCENT;
-        pixels = cmdos_logo[row];
-        for (column = 0; column < CMDOS_LOGO_WIDTH; ++column) {
-            KRNL_REQUEST.data[column] = *pixels == '#' ? CMDOS_LOGO_PIXEL : ' ';
+        pixels = deskos_logo[row];
+        for (column = 0; column < DESKOS_LOGO_WIDTH; ++column) {
+            KRNL_REQUEST.data[column] = *pixels == '#' ? DESKOS_LOGO_PIXEL : ' ';
             if (*pixels) ++pixels;
         }
         call(KRNL_CONSOLE_DRAW);
@@ -141,11 +141,11 @@ static void show_version(void)
     }
     KRNL_REQUEST.style = 0;
     call(KRNL_CONSOLE_POSITION);
-    for (column = 0; column < sizeof(cmdos_colors); ++column) {
-        KRNL_REQUEST.x = CMDOS_LOGO_WIDTH + 3 + column * 3;
+    for (column = 0; column < sizeof(deskos_colors); ++column) {
+        KRNL_REQUEST.x = DESKOS_LOGO_WIDTH + 3 + column * 3;
         KRNL_REQUEST.count = 3;
         KRNL_REQUEST.data[0] = 0;
-        KRNL_REQUEST.style = cmdos_colors[column] | 0x80;
+        KRNL_REQUEST.style = deskos_colors[column] | 0x80;
         call(KRNL_CONSOLE_DRAW);
     }
     /* A zero-width span restores the console color without drawing a cell. */
@@ -385,7 +385,7 @@ static void select_drive(unsigned char drive)
 
 static void prompt(void)
 {
-    cputs("CMD-OS ");
+    cputs("DESK-OS ");
     print_drive();
     cputs("> ");
 }
@@ -429,8 +429,8 @@ static unsigned char read_command(void)
             break;
         }
         if (key == CH_F3) {
-            if (!cmdos_shell_history[0]) continue;
-            strcpy(command_line, cmdos_shell_history);
+            if (!deskos_shell_history[0]) continue;
+            strcpy(command_line, deskos_shell_history);
             recalled = strlen(command_line);
             x = saved_x >= length ? saved_x - length : KRNL_TUI_WIDTH + saved_x - length;
             y = saved_y - (saved_x < length);
@@ -486,9 +486,9 @@ static void format_reu_volume(unsigned char force)
     cputs(TXT_FORMAT_ASK);
     do {
         key = cgetc();
-    } while (key != CMDOS_YES_LOWER && key != CMDOS_YES_UPPER && key != 'n' && key != 'N' && key != CH_ESC);
+    } while (key != DESKOS_YES_LOWER && key != DESKOS_YES_UPPER && key != 'n' && key != 'N' && key != CH_ESC);
     cputs("\r\n");
-    if (key != CMDOS_YES_LOWER && key != CMDOS_YES_UPPER) {
+    if (key != DESKOS_YES_LOWER && key != DESKOS_YES_UPPER) {
         cputs(TXT_FORMAT_CANCEL);
         return;
     }
@@ -536,7 +536,7 @@ static unsigned char confirm_delete(void)
     cputs(TXT_CONFIRM_PROMPT);
     key = cgetc();
     cputs("\r\n");
-    return key == CMDOS_YES_LOWER || key == CMDOS_YES_UPPER;
+    return key == DESKOS_YES_LOWER || key == DESKOS_YES_UPPER;
 }
 
 static void file_command(char* args, unsigned char rename)
@@ -731,7 +731,7 @@ void main(void)
     if (!batch_active) {
         prompt();
         if (read_command() && command_line[strspn(command_line, " \t")]) {
-            strcpy(cmdos_shell_history, command_line);
+            strcpy(deskos_shell_history, command_line);
             execute_command(command_line);
         }
         return;

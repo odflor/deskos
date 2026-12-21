@@ -1,5 +1,5 @@
-#ifndef CMDOS_SIDPLAYER_H
-#define CMDOS_SIDPLAYER_H
+#ifndef DESKOS_SIDPLAYER_H
+#define DESKOS_SIDPLAYER_H
 
 #include "music.h"
 

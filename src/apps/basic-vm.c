@@ -1,30 +1,20 @@
 #include "../lib/tui.h"
 #include "../locale/locale.h"
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "basic-code.h"
 #include <cbm.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if CMDOS_LANGUAGE_ID == 2
-#define CODE_ERROR "P-code BASIC invalido o error de ejecucion."
-#ifdef CMDOS_BASIC_EDITOR
-#define RETURN_TIP "Enter o Esc para volver al editor BASIC."
-#define ARRAY_ERROR "El editor admite hasta 7 arreglos por ejecucion. Usa BASRUN."
-#else
-#define RETURN_TIP "Enter o Esc para volver a CMD-OS."
-#endif
-#else
 #define CODE_ERROR "Invalid BASIC p-code or runtime error."
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #define RETURN_TIP "Press Enter or Esc to return to the BASIC editor."
 #define ARRAY_ERROR "The editor supports up to 7 arrays per run. Use BASRUN."
 #else
-#define RETURN_TIP "Press Enter or Esc to return to CMD-OS."
-#endif
+#define RETURN_TIP "Press Enter or Esc to return to DESK-OS."
 #endif
 
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #define ARRAY_SLOTS BASIC_EDITOR_ARRAYS
 static unsigned char array_slot[26], slots;
 static unsigned char array_limit;
@@ -36,7 +26,7 @@ static const unsigned char* code;
 static int variables[26], stack[64];
 static unsigned int returns[32], size, pc, random_state;
 static unsigned char sp, rp, pending_key, cancelled, fault;
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
 #define arrays basic_workspace.arrays
 #else
 static int arrays[ARRAY_SLOTS][BASIC_ARRAY_SIZE];
@@ -166,7 +156,7 @@ static void variable(unsigned char op)
         index = pop();
         if (index < 0 || index >= BASIC_ARRAY_SIZE) fault = 1;
         else {
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
             if (!array_slot[v]) {
                 if (slots == ARRAY_SLOTS) {
                     array_limit = 1;
@@ -287,14 +277,14 @@ void basic_vm_run(const unsigned char* program, unsigned int length)
     random_state = 0x9127;
     memset(variables, 0, sizeof(variables));
     memset(arrays, 0, sizeof(arrays));
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
     slots = 0;
     array_limit = 0;
     memset(array_slot, 0, sizeof(array_slot));
 #endif
     if (size <= BASIC_HEADER_SIZE || memcmp(code, BASIC_HEADER, BASIC_HEADER_SIZE) || !execute()) {
         newline();
-#ifdef CMDOS_BASIC_EDITOR
+#ifdef DESKOS_BASIC_EDITOR
         basic_vm_message(array_limit ? ARRAY_ERROR : CODE_ERROR);
 #else
         basic_vm_message(CODE_ERROR);

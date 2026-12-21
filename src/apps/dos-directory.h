@@ -1,5 +1,5 @@
-#ifndef CMDOS_DOS_DIRECTORY_H
-#define CMDOS_DOS_DIRECTORY_H
+#ifndef DESKOS_DOS_DIRECTORY_H
+#define DESKOS_DOS_DIRECTORY_H
 
 /* The directory channel must be closed before a copy or mutation. */
 #ifdef DOS_SHELL_MATCH_SCRATCH

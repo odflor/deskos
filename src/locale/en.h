@@ -1,9 +1,9 @@
-#ifndef CMDOS_LOCALE_EN_H
-#define CMDOS_LOCALE_EN_H
+#ifndef DESKOS_LOCALE_EN_H
+#define DESKOS_LOCALE_EN_H
 
-#define CMDOS_LANGUAGE_ID 1
-#define CMDOS_YES_LOWER 'y'
-#define CMDOS_YES_UPPER 'Y'
+#define DESKOS_LANGUAGE_ID 1
+#define DESKOS_YES_LOWER 'y'
+#define DESKOS_YES_UPPER 'Y'
 #define TXT_BAD_LANGUAGE "CMDP language does not match this build.\r\n"
 #define TXT_BOOT_LOAD_ERROR "Cannot load KERNEL from A:. Press a key to retry."
 #define TXT_DIR_IEC "\r\nDirectory "
@@ -17,7 +17,7 @@
 #define TXT_LOAD_FAILED "Incomplete load.\r\n"
 #define TXT_BAD_CMDP "Invalid CMDP.\r\n"
 #define TXT_BAD_COMMAND "Invalid command\r\n"
-#define TXT_BOOT_BANNER "CMD-OS (Command-OS)\r\nVDC: 80 columns, "
+#define TXT_BOOT_BANNER "DESK-OS\r\nVDC: 80 columns, "
 #define TXT_BOOT_VRAM " VRAM. CPU: 2 MHz.\r\n"
 #define TXT_VER_HOST "Host: Commodore 128"
 #define TXT_VER_VIDEO "Video: VDC 80 col. / "
@@ -28,7 +28,7 @@
 #define TXT_EXPANSION_LOAD_ERROR "Could not load the M: driver. Press a key."
 #define TXT_BOOT_HELP "\r\nType HELP or press HELP key for help.\r\n\r\n"
 #define TXT_BOOT_DRIVE_MISSING " not found.\r\n"
-#define TXT_INSERT_DISK "Insert the CMD-OS disk in A: and press a key.\r\n"
+#define TXT_INSERT_DISK "Insert the DESK-OS disk in A: and press a key.\r\n"
 #define TXT_POWER_OFF "You may now switch off.\r\n"
 #define TXT_NAME_KEYS "F2 Drive  F1 List  Enter  Esc"
 #define TXT_YES_NO_KEYS "Y/N/Esc"
@@ -91,7 +91,7 @@
 #define TXT_BATCH_ECHO_OFF "ECHO is off.\r\n"
 #define TXT_BATCH_PAUSE "Press any key to continue.\r\n"
 #define TXT_BATCH_IF "Invalid IF condition.\r\n"
-#define TXT_SESSION_ASK_NATIVE "Leave CMD-OS and run the program? Y/N/Esc "
+#define TXT_SESSION_ASK_NATIVE "Leave DESK-OS and run the program? Y/N/Esc "
 #define TXT_RUN64_USAGE "RUN64 [drive:]file [BASIC|decimal address]"
 #define TXT_RUN64_PRG "RUN64 requires a native C64 PRG."
 #define TXT_RUN128_USAGE "RUN128 [drive:]file [BASIC|decimal address]"
@@ -113,7 +113,7 @@
 #define TXT_COPY_MISSING_LINE "Source not found.\r\n"
 #define TXT_COPY_API_MISSING "Kernel does not support the COPY API."
 #define TXT_COPY_USAGE "Usage: COPY [drive:]source [[drive:]destination]\r\n"
-#define TXT_HELLO_TITLE "\r\nHELLO: external CMD-OS application\r\n"
+#define TXT_HELLO_TITLE "\r\nHELLO: external DESK-OS application\r\n"
 #define TXT_HELLO_LOADED "This program was loaded without a BASIC stub.\r\n"
 #define TXT_HELLO_RETURN "Control returns to the shell when this program exits.\r\n"
 #define TXT_HELLO_ARGUMENTS "Arguments: "
@@ -124,14 +124,14 @@
 #define TXT_MEM_COLUMNS "Start    End       KiB     Segment (end inclusive)\r\n"
 #define TXT_MEM_ASSIGNED "Total allocated: "
 #define TXT_MEM_FREE_TOTAL " KiB  Unassigned RAM: "
-#define TXT_MEM_BANK0 "CMD-OS: Bank 0 memory map\r\n"
+#define TXT_MEM_BANK0 "DESK-OS: Bank 0 memory map\r\n"
 #define TXT_MEM_COLOR "VIC-II color RAM: $D800-$D823, 36 four-bit cells (18 bytes).\r\n"
-#define TXT_MEM_BANK1 "CMD-OS: Bank 1 memory map\r\n"
+#define TXT_MEM_BANK1 "DESK-OS: Bank 1 memory map\r\n"
 #define TXT_MEM_MORE "Enter: next    Esc: return"
 #define TXT_MEM_REU_ABSENT "Expanded memory: missing or too small\r\n"
 #define TXT_MEM_VIC_BACKUP "VIC-II: common RAM backup"
 #define TXT_MEM_SHELL_WINDOW "Shell (code, data, and stack)"
-#define TXT_MEM_KERNEL_STACK "CMD-OS C stack (reserved)"
+#define TXT_MEM_KERNEL_STACK "DESK-OS C stack (reserved)"
 #define TXT_EDIT_NEW "New document"
 #define TXT_EDIT_MARK "F5 marks the selection start"
 #define TXT_EDIT_TOO_LONG "Selection exceeds 512 bytes"
@@ -140,7 +140,7 @@
 #define TXT_EDIT_CLIP_EMPTY "Clipboard is empty"
 #define TXT_EDIT_PASTE_FULL "Not enough space to paste"
 #define TXT_EDIT_PASTED "Text pasted"
-#define TXT_EDIT_BAR " File      Edit      Help     CMD-OS / TEXT EDITOR           F7 MENU"
+#define TXT_EDIT_BAR " File      Edit      Help     DESK-OS / TEXT EDITOR           F7 MENU"
 #define TXT_EDIT_FILENAME " File: "
 #define TXT_EDIT_UNNAMED "(untitled)"
 #define TXT_EDIT_DIRTY "* Modified   "
@@ -172,9 +172,9 @@
 #define TXT_EDIT_TEMP_FAILED "Could not create the temporary file"
 #define TXT_EDIT_WRITE_FAILED "Write error"
 #define TXT_EDIT_BACKUP_FAILED "Could not back up the original"
-#define TXT_EDIT_RECOVER "Recover from cmdos-edit.bak"
+#define TXT_EDIT_RECOVER "Recover from deskos-edit.bak"
 #define TXT_EDIT_SAVE_FAILED "Could not save under that name"
-#define TXT_EDIT_BACKUP_REMAINS "Saved; cmdos-edit.bak remains"
+#define TXT_EDIT_BACKUP_REMAINS "Saved; deskos-edit.bak remains"
 #define TXT_EDIT_SAVED "File saved"
 #define TXT_EDIT_MENU_FILE "New\0Open F1\0Save F3\0Save as\0\0Exit\0"
 #define TXT_EDIT_MENU_EDIT "\0Mark F5\0Copy Ctrl+C\0Cut Ctrl+X\0Paste Ctrl+V\0\0Delete character DEL\0"
@@ -225,7 +225,7 @@
                          "Start of row F6\0End of row F8\0Start of song F2\0End of song F4\0\0" \
                          "Extend Ctrl+I\0Shorten Ctrl+K\0"
 #define TXT_MUS_GRID_FULL "No space to extend the voice"
-#define TXT_MUS_ABOUT " COMPOSE - Command-OS"
+#define TXT_MUS_ABOUT " COMPOSE - Desktop Operating System"
 #define TXT_MUS_HELP "F5 Play; Z-M notes; <> oct; +/- BPM"
 
 #endif

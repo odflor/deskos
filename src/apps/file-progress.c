@@ -1,14 +1,14 @@
 #include "../lib/tui.h"
 #include <conio.h>
 #include <string.h>
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 #include "../locale/locale.h"
-#include "../runtime/cmdos-progress.h"
+#include "../runtime/deskos-progress.h"
 #include "file-progress.h"
 
 #define BOX_Y 9
 #define BAR_Y (BOX_Y + 3)
-#define BOX_WIDTH (CMDOS_PROGRESS_WIDTH + 2)
+#define BOX_WIDTH (DESKOS_PROGRESS_WIDTH + 2)
 #define BOX_X ((KRNL_TUI_WIDTH - BOX_WIDTH) / 2)
 #define BAR_X (BOX_X + 1)
 
@@ -80,34 +80,29 @@ void file_progress_tick(void)
 {
     unsigned char i, width, style, x = phase;
 
-    draw_bar(BAR_X + (x ? x - 1 : CMDOS_PROGRESS_WIDTH - 1), 1, COLOR_GRAY2, "\xC0");
-    for (i = 0; i < sizeof(cmdos_colors); ++i) {
-        style = cmdos_colors[i] | 0x80;
-        width = CMDOS_PROGRESS_WIDTH - x;
-        if (width > CMDOS_PROGRESS_STRIPE) width = CMDOS_PROGRESS_STRIPE;
+    draw_bar(BAR_X + (x ? x - 1 : DESKOS_PROGRESS_WIDTH - 1), 1, COLOR_GRAY2, "\xC0");
+    for (i = 0; i < sizeof(deskos_colors); ++i) {
+        style = deskos_colors[i] | 0x80;
+        width = DESKOS_PROGRESS_WIDTH - x;
+        if (width > DESKOS_PROGRESS_STRIPE) width = DESKOS_PROGRESS_STRIPE;
         draw_bar(BAR_X + x, width, style, "   ");
-        x += CMDOS_PROGRESS_STRIPE;
-        if (x >= CMDOS_PROGRESS_WIDTH) {
-            x -= CMDOS_PROGRESS_WIDTH;
+        x += DESKOS_PROGRESS_STRIPE;
+        if (x >= DESKOS_PROGRESS_WIDTH) {
+            x -= DESKOS_PROGRESS_WIDTH;
             if (x) draw_bar(BAR_X, x, style, "   ");
         }
     }
-    if (++phase == CMDOS_PROGRESS_WIDTH) phase = 0;
+    if (++phase == DESKOS_PROGRESS_WIDTH) phase = 0;
 }
 
 void file_progress_start(const char* name, unsigned char saving)
 {
     const char* title = saving ? TXT_FILE_SAVING : TXT_FILE_OPENING;
-    unsigned char width = CMDOS_PROGRESS_WIDTH;
+    unsigned char width = DESKOS_PROGRESS_WIDTH;
 
-#ifdef CMDOS_BASIC_EDITOR
-#if CMDOS_LANGUAGE_ID == 2
-    if (saving == 2) title = " Compilando BASIC";
-    if (saving == 3) title = " Generando archivo PRG";
-#else
+#ifdef DESKOS_BASIC_EDITOR
     if (saving == 2) title = " Compiling BASIC";
     if (saving == 3) title = " Writing PRG file";
-#endif
 #endif
     krnl_tui_box(BOX_X, BOX_Y, BOX_WIDTH, 6, title, "");
     krnl_tui_text_span(BAR_X + 1, BOX_Y + 2, strlen(name), KRNL_TUI_POPUP,

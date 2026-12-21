@@ -1,5 +1,5 @@
-#ifndef CMDOS_DOS_PATH_H
-#define CMDOS_DOS_PATH_H
+#ifndef DESKOS_DOS_PATH_H
+#define DESKOS_DOS_PATH_H
 
 #include <string.h>
 #include "../kernel/filename.h"

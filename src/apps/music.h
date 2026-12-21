@@ -1,7 +1,7 @@
-#ifndef CMDOS_MUSIC_H
-#define CMDOS_MUSIC_H
+#ifndef DESKOS_MUSIC_H
+#define DESKOS_MUSIC_H
 
-#include "../kernel/cmdosk-abi.h"
+#include "../kernel/deskosk-abi.h"
 
 #define MUS_TRACKS 6
 #define MUS_PATTERNS 16
