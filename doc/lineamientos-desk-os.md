@@ -192,7 +192,7 @@ The default C stack uses `$0400` bytes within the declared window. Swap records 
 - [`examples/example.c`](../examples/example.c) demonstrates the 80-column console. Build it with `cl65 -t c128 -O -o example-vdc.prg examples/example.c`.
 - The directory also holds PRGs, disk images, and archives, including [`KeystoneKapers.prg`](../examples/KeystoneKapers.prg). `examples/c128 bootsect.7z` contains a 256-byte boot-sector sample. DESK-OS generates its own boot sector.
 - `examples/crazy-lander/`, `examples/lander-c128/`, and `examples/quad/` build independently. `examples/common/` contains shared VDC text routines. DESK-OS itself builds from `src/`.
-- [LICENSE](../LICENSE) contains the MIT license. Git ignores `build/` and `.o` files. The scripts use the current branch and its counterpart on `origin`. `download-changes.cmd` fetches and rebases. `upload-changes.cmd "Message"` stages all changes, commits if needed and pushes without force.
+- [LICENSE](../LICENSE) contains the GNU GPL v3 license. Git ignores `build/` and `.o` files. The scripts require local `main` and synchronize exclusively with `origin/main`. `download-changes.cmd` fetches and rebases. `upload-changes.cmd "Message"` stages all changes, commits if needed and pushes without force.
 
 ## Development history
 

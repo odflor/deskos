@@ -12,8 +12,8 @@ $branch = git branch --show-current
 if ($LASTEXITCODE -ne 0) {
     throw 'Cannot query Git. Check that Git is installed.'
 }
-if (!$branch) {
-    throw 'Switch to a local branch first. HEAD is detached.'
+if ($branch -cne 'main') {
+    throw 'This script requires main. Run git switch main first.'
 }
 
 $status = git status --porcelain
@@ -44,9 +44,9 @@ if ($status) {
     }
 }
 
-Write-Host "Pushing changes to origin/$branch..." -ForegroundColor Cyan
-git push --set-upstream origin "refs/heads/${branch}:refs/heads/$branch"
+Write-Host "Pushing changes to origin/main..." -ForegroundColor Cyan
+git push --set-upstream origin "refs/heads/main:refs/heads/main"
 if ($LASTEXITCODE -ne 0) {
     throw 'Push failed. Check the error above. If the remote is ahead, run download-changes first.'
 }
-Write-Host "Branch $branch is up to date on origin." -ForegroundColor Green
+Write-Host "Branch main is up to date on origin." -ForegroundColor Green

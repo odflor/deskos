@@ -18,20 +18,14 @@ $branch = git branch --show-current
 if ($LASTEXITCODE -ne 0) {
     throw 'Cannot determine the current branch.'
 }
-if (!$branch) {
-    throw 'Switch to a local branch first. HEAD is detached.'
+if ($branch -cne 'main') {
+    throw 'This script requires main. Run git switch main first.'
 }
 
-git ls-remote --exit-code --heads origin "refs/heads/$branch" | Out-Null
-if ($LASTEXITCODE -eq 2) {
-    Write-Host "No origin/$branch branch yet. Run upload-changes to publish it."
-    exit 0
-}
-if ($LASTEXITCODE -ne 0) { throw 'Cannot query origin.' }
 if ($status) { throw 'Commit or stash tracked changes before pulling.' }
 
-Write-Host "Fetching origin/$branch..." -ForegroundColor Cyan
-git fetch --no-tags origin "refs/heads/$branch"
+Write-Host "Fetching origin/main..." -ForegroundColor Cyan
+git fetch --no-tags origin "refs/heads/main"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch the remote branch.' }
 git merge-base HEAD FETCH_HEAD | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'The branches have no common history. Update cancelled.' }

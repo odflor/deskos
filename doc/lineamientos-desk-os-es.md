@@ -201,7 +201,7 @@ La pila de C usa `$0400` bytes por defecto dentro de la ventana declarada. El sw
 - `examples/` conserva material de referencia en programas `.prg`, imágenes de disco y archivos comprimidos. Entre los binarios está [`examples/KeystoneKapers.prg`](../examples/KeystoneKapers.prg).
 - `examples/crazy-lander/`, `examples/lander-c128/` y `examples/quad/` se compilan por separado. `examples/common/` contiene rutinas de texto VDC para los ejemplos. El build de DESK-OS toma sus fuentes de `src/`.
 - `examples/c128 bootsect.7z` contiene `bootsect.128`, de 256 bytes. El proceso de compilación genera su propio sector.
-- `LICENSE` contiene la licencia MIT del repositorio. `.gitignore` excluye `build/` y los `.o`. Los scripts usan la rama activa y su homónima en `origin`. `download-changes.cmd` descarga y aplica los cambios con rebase. `upload-changes.cmd "Mensaje"` agrega todos los cambios, crea un commit si corresponde y publica la rama sin forzar.
+- `LICENSE` contiene la licencia GNU GPL v3 del repositorio. `.gitignore` excluye `build/` y los `.o`. Los scripts requieren la rama local `main` y sincronizan exclusivamente con `origin/main`. `download-changes.cmd` descarga y aplica los cambios con rebase. `upload-changes.cmd "Mensaje"` agrega todos los cambios, crea un commit si corresponde y publica la rama sin forzar.
 
 ## Historial de trabajo
 
