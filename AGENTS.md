@@ -19,7 +19,7 @@ Estas decisiones prevalecen sobre el prototipo 0.5 y los planes históricos. El 
 ### Ejecución y memoria
 
 - Kernel y desktop forman un solo programa residente en banco 0. También residen allí los accesorios pequeños. Banco 1 admite un único CMDP en ejecución. Sin multitarea preventiva. Los CMDP ordinarios cooperan mediante eventos y usan la ABI para la entrada, la salida y el acceso al hardware. El cumplimiento depende también del programa.
-- Se requiere una REU o GeoRAM de al menos 512 KiB (524.288 bytes). Sin expansión compatible, mostrar un aviso permanente con el requisito y variación de colores y detener el arranque. Conservar M: para archivos y swap.
+- Se requiere una REU o GeoRAM de al menos 512 KiB (524.288 bytes). Sin expansión compatible, mostrar un aviso permanente con el requisito y variación de colores y detener el arranque. El escritorio requiere M: montado para archivos y swap. Si la firma, versión o capacidad del volumen es incompatible, advertir que se perderán los archivos y las sesiones y pedir confirmación. Solo Y autoriza formatear. N o Esc detienen el arranque sin formatear. Ante error de lectura, detenerse sin ofrecer formato. Tras formatear, verificar el montaje antes de continuar.
 - Cada instancia conserva contexto, memoria declarada, geometría, desplazamiento y respaldo visual independiente en la expansión. Una superficie completa de 78 × 21 con atributos ocupa 3.276 bytes. Reconstruir las zonas expuestas de ventanas inactivas desde su respaldo.
 - Al cambiar entre CMDP mediante puntero, Alt+Tab o selección de sesión, guardar el actual y cargar el destino. Informar del progreso en la barra de estado. Prohibir el intercambio con archivos abiertos en IEC o M:. Si falta espacio, cancelar, avisar y conservar la sesión activa. Al reiniciar, ofrecer las sesiones compatibles solo en el submenú Sesiones de la hamburguesa para recuperación manual.
 - SHELL es un CMDP. Al lanzar otro programa, suspender SHELL, abrir una ventana nueva y volver al intérprete cuando termine el programa. Al cerrar la última aplicación, permanecer en el desktop.
@@ -35,6 +35,7 @@ Estas decisiones prevalecen sobre el prototipo 0.5 y los planes históricos. El 
 ### Menús, programas y archivos
 
 - La hamburguesa ofrece Acerca de, Calculadora, Notas, reproductor .mus, futuro chat de texto, Puzzle, Calendario, intérprete, Panel de control, Sesiones y Volver al escritorio. Los accesorios pequeños de banco 0 permanecen visibles encima al perder el foco y no requieren swap. Portapapeles global de texto obligatorio.
+- Apagar el equipo es la última opción de Sistema. Bloquear el apagado con archivos abiertos. Listar las sesiones suspendidas y permitir cancelar con N o Esc. Al confirmar, o directamente si no hay sesiones suspendidas, detener el sistema con el aviso de apagado seguro. EXIT solo cierra el intérprete.
 - Calendario, SHELL, Panel de control y administrador de archivos son CMDP de banco 1. El panel guarda las preferencias en un archivo que el desktop lee al arrancar. Todos los CMDP admiten múltiples instancias. Solo el lanzamiento desde la hamburguesa reutiliza una instancia si existe. Sesiones permite elegir una instancia concreta. La preferencia entre varias al usar un acceso directo sigue abierta.
 - Lanzar desde el escritorio mediante menús. Al cambiar de unidad activa, examinar los CMDP del medio y reconstruir Aplicaciones sin catálogo persistente. Considerar el reemplazo de disquetes IEC en la misma unidad. Asociaciones fijas de destino: .TXT → EDIT, .BAS → BASIC, .MUS → reproducción musical, .CMD → cargador. Sin papelera, la eliminación es definitiva.
 - Usar nombres Commodore de hasta 16 bytes PETSCII, con espacios y caracteres especiales válidos para el dispositivo. Delimitar con comillas los nombres con espacios en comandos. Las comillas son sintaxis y no forman parte del nombre. Conservar el byte $5F (flecha izquierda). Distinguir nombres literales de patrones y órdenes de disco.
@@ -54,7 +55,9 @@ Verificar las configuraciones MMU reales, trampolines de llamadas entre bancos, 
 
 ## 5. Servicios y ABI
 
-El protocolo de escritorio amplía la ABI 1 mediante capacidades. Consultar src/kernel/desktop-abi.h y doc/lineamientos-desk-os-es.md. No confundir operaciones reservadas con servicios implementados. El prototipo todavía arranca en SHELL de banco 0. No introducir planificador preventivo ni temporizadores públicos. Estudiar servicios cooperativos breves y música periódica por IRQ tras validar MMU, contexto y recursos. El protocolo y hardware del futuro chat quedan abiertos.
+El protocolo de escritorio amplía la ABI 1 mediante capacidades. Consultar src/kernel/desktop-abi.h y doc/lineamientos-desk-os-es.md. No confundir operaciones reservadas con servicios implementados. El arranque abre el escritorio residente. F7 o Return abre Sistema. SHELL.CMD se carga en banco 1 con vista maximizada, respaldo visual y lotes por instancia. Con M: montado se puede suspender, lanzar un hijo y volver al intérprete. Las demás aplicaciones aún utilizan la salida heredada.
+
+F5 o F7 → Applications abre el directorio desde el escritorio o SHELL. Se enumeran los PRG con extensión .cmd en páginas de 16 entradas. A–D y M cambian de unidad. F5 vuelve a leer el medio. Cerrar el directorio antes de ejecutar y validar la cabecera al cargar. Mantener visible la pantalla anterior durante la carga e informar del progreso y los errores en la barra de estado. No introducir planificador preventivo ni temporizadores públicos. Estudiar servicios cooperativos breves y música periódica por IRQ tras validar MMU, contexto y recursos. El protocolo y hardware del futuro chat quedan abiertos.
 
 ## 6. VDC y representación visual
 
@@ -87,6 +90,8 @@ Reutilizar y evaluar el motor existente de PLAY y COMPOSE. Pendiente: integraci�
 Se generaron bocetos de escritorio con panel de fondos y temas, patrones de puntos, ladrillos, diagonales y damero; temas azul/cian, verde, ámbar y monocromo; escritorio con chat, calendario y reproductor .mus; reproductor con lista de canciones; y los dos juegos descritos arriba. Los bocetos son referencias de intención estética, no especificaciones pixel-perfect ni demostraciones de viabilidad. Algunos contienen más colores por celda, detalle o filas que el VDC real permite. Adaptar todo a la cuadrícula y atributos reales, manteniendo fuente C128 y estética TUI. No reproducir el marco CRT ni sus efectos como parte de la interfaz.
 
 ## 10. Directrices de implementación para Codex
+
+- Mantener `run-vice` sin REU ni GeoRAM para probar el aviso de falta de expansión. Usar `run-vice-reu` para REU y `run-vice-georam` para GeoRAM.
 
 - Leer el código existente antes de proponer refactors; distinguir estado real de objetivos de diseño.
 - Mantener DESK-OS independiente de CMD-OS; no modificar el repositorio original como efecto colateral.

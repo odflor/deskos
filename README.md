@@ -6,13 +6,15 @@
 
 ## 1. Overview
 
-Desktop Operating System is a DOS-style working environment for the Commodore 128 in native mode. It boots from a D71 disk image on a 1571 at IEC device 8, uses the 80-column VDC display, and runs the CPU at 2 MHz. At startup, it reports installed video memory and the detected REU or GeoRAM-compatible expansion.
+Desktop Operating System is a DOS-style working environment for the Commodore 128 in native mode. It boots from a D71 disk image on a 1571 at IEC device 8, uses the 80-column VDC display, and runs the CPU at 2 MHz. It starts on a text desktop. Use VER in the shell to check VDC and expansion memory.
 
 Desktop Operating System includes a command shell with batch files, a SEQ text editor, a BASIC editor and p-code compiler, the COMPOSE SID tracker, and the PLAY music player. BASIC, BASRUN, COMPOSE and PLAY run in Bank 1. `RUN128` and `RUN64` launch native programs outside DESK-OS. Boot requires a REU or GeoRAM-compatible expansion of at least 512 KiB. `M:` provides Expanded Memory storage and lets you suspend and resume Bank 1 applications.
 
 ## 2. User guide
 
-In VICE, mount `build/desk-os.d71` on the 1571 at device 8 and use the 80-column display. The project launcher sets both up for you. At the prompt, type `HELP` or press the physical **HELP** key. The guide has seven pages covering the console, files, programs and batches, EDIT, BASIC and BASRUN, COMPOSE and PLAY, and Expanded Memory. Enter advances and Esc returns to the shell. Keep the boot image mounted at device 8 so the kernel can load the shell and system commands.
+In VICE, mount `build/desk-os.d71` on the 1571 at device 8 and use the 80-column display. The project launcher sets both up for you. Startup requires a mounted `M:` volume. If the volume header or capacity is incompatible, **Y** formats it, erasing all files and saved sessions. **N** or **Esc** stops startup without formatting. A read error stops startup without offering to format. A compatible volume mounts automatically.
+
+Press **F7** or **Return** to open System, then **Return** on Command shell. **F3** is a shortcut to that entry. At the prompt, type `HELP` or press the physical **HELP** key. The guide has seven pages covering the console, files, programs and batches, EDIT, BASIC and BASRUN, COMPOSE and PLAY, and Expanded Memory. Enter advances and Esc returns to the shell. Keep the boot image mounted at device 8 so the kernel can load the shell and system commands.
 
 | Command | What it does |
 | --- | --- |
@@ -27,7 +29,9 @@ In VICE, mount `build/desk-os.d71` on the 1571 at device 8 and use the 80-column
 | `STATUS`, `MEM`, `VER` | Show the last CMDP exit code, the memory map, and the system version, respectively. |
 | `CLS` | Clears the screen and returns to the prompt. |
 | **F3** | Recalls the last shell command for editing. |
-| `EXIT` | Tells you when you can switch the machine off. If sessions are suspended, it lists them and asks for confirmation. |
+| **F5** or **F7 → Applications** | Browse PRG files ending in `.cmd` on the active drive from the desktop or shell. Use A–D or M to change drives, F5 to reread a disk, Up/Down to select, Left/Right to change pages, Return to launch or Esc to cancel. |
+| `EXIT` or **Esc** at the prompt | Close this shell and return to the desktop or its caller. |
+| **F7 → Power off** | Halt DESK-OS. If suspended sessions exist, review them and press Y to proceed or N/Esc to cancel. Switch off manually when the safe shutdown message appears. |
 
 DESK-OS filenames can contain up to 16 PETSCII characters. Use letters, digits, hyphens, underscores, and an optional period before the extension. Match the spelling shown by `DIR`. PRG execution also matches shifted and unshifted PETSCII letters. File commands accept `*` and `?` wildcards.
 
@@ -55,18 +59,18 @@ Store a batch file as SEQ with a `.bat` extension and run it by name or with `RU
 
 `M:` allocates 512-byte blocks for files and sessions. A 16 MiB REU provides 16,312 KiB. Each file can hold up to 65,535 bytes. `DIR` shows each file's size along with allocated and free space. Run `FORMAT M:` to initialize a volume that uses the previous format.
 
-When the last 16 KiB of a mounted `M:` are free, DESK-OS uses them to cache the shell. Returning from a Bank 0 program then reloads the shell from expanded memory. The cache reduces the capacity reported by `DIR` while active. DESK-OS can still reload from drive A: when the cache is unavailable.
+SHELL.CMD runs in Bank 1 inside a maximized 78 × 21 viewport. The shell keeps its text, attributes, command history and batch stack in its own address space. Launching a child parks this state in M:. After a normal return the kernel restores the caller. For legacy console output, press a key at the return prompt. The other applications still use their legacy display paths.
 
-With `M:` mounted, press **Alt+Tab** from EDIT, COMPOSE, or the shell to open **Switch session**. Use **Ctrl+Y** in VICE if the host captures Alt+Tab. From either application, choose **Shell** or another suspended session. Session slots use the executable name and an index, such as `compose0`. From the shell, you can resume a session or select **Discard** and confirm its removal. The session dialogs show the available keys in their footers. Saving and restoring a session shows a 46-character multicolor bar with a percentage. **Esc** returns to the active screen. Close open disk channels before switching sessions. If expanded memory retains its contents across a restart, Desktop Operating System announces sessions compatible with the running build.
+**F7** opens System inside the shell. **Return to desktop** suspends it. Choose **Command shell** to reuse a suspended shell or **Sessions** to select a specific instance. **Alt+Tab** (or **Ctrl+Y** in VICE) opens the session selector. Close all files before switching. Transfer progress appears on the status line. Recovery after a restart is manual and requires a matching build and persistent expansion contents.
 
 ## 3. Architecture for developers
 
-The kernel starts at `$1400` in **Bank 0**. The separate `shell` binary parses commands and requests services through ABI 1. The kernel keeps the active drive and the last exit code. `src/apps/` contains the shell and applications. `src/kernel/` contains the service dispatcher, console, file services, and session manager.
+The kernel starts at `$1400` in **Bank 0**. The Bank 1 `shell.cmd` program parses commands and requests services through ABI 1. The kernel keeps the active drive and the last exit code. `src/apps/` contains the shell and applications. `src/kernel/` contains the service dispatcher, console, file services, and session manager.
 
-- **Application loading.** Bank 0 provides a 17 KiB window at `$7400–$B7FF` for either a CMDP or the shell. The kernel reloads the shell from device 8 after running a Bank 0 CMDP. Bank 1 provides 44 KiB at `$1000–$BFFF`. Each CMDP divides its window among code, data, and stack and declares its total RAM requirement and on-disk payload size in its v1 header.
+- **Application loading.** Bank 0 holds the resident desktop and kernel. Bank 1 provides 44 KiB at `$1000–$BFFF`. Each CMDP divides its window among code, data, and stack and declares its total RAM requirement and on-disk payload size in its v1 header.
 - **ABI 1.** CMDPs call services through a gateway at `$0E00` and a mailbox at `$0F70` with a 128-byte buffer. The gateway saves the Bank 1 context, switches the MMU map to service the call, and restores the application's map. See the [C interface](src/kernel/deskosk-abi.h).
-- **Menus.** EDIT displays shortcuts. Applications can send definitions of up to 1024 bytes in chunks of up to 128 bytes.
-- **Disk I/O.** The kernel provides two concurrent channels shared by IEC and expanded memory. An open operation returns a handle for reads, writes, and close. `EDIT` uses the mailbox, and `COPY` uses the same file services inside the kernel. `CHKDSK` runs in Bank 0 and writes filesystem repairs. On IEC drives, DOS validation can discard improperly closed files. On `M:`, a damaged chain may require shortening the file to the blocks that can be recovered.
+- **Menus.** The desktop and SHELL share System and Applications. Applications lists up to 16 entries per page. The loader validates CMDP headers and reports progress and errors on the status line while preserving the previous screen. Application-defined desktop menus are pending.
+- **Disk I/O.** The kernel provides two concurrent channels shared by IEC and expanded memory. An open operation returns a handle for reads, writes, and close. `EDIT` uses the mailbox, and `COPY` uses the same file services inside the kernel. `CHKDSK` runs in Bank 1 and writes filesystem repairs. On IEC drives, DOS validation can discard improperly closed files. On `M:`, a damaged chain may require shortening the file to the blocks that can be recovered.
 - **Sessions.** The kernel saves the Bank 1 range declared by the CMDP and its execution context in a `.swp` file. It verifies the snapshot before restoring it and frees its blocks after resuming.
 
 Development uses a single ABI. When the contract changes, rebuild the kernel, shell, and CMDPs together and update any application copies stored on `M:`. The [developer guidelines](doc/lineamientos-desk-os.md) describe the memory map, mailbox fields, and CMDP format. The [examples directory](examples/) contains source code, programs, disk images, and archives.
@@ -84,19 +88,18 @@ $cc65Bin = 'D:\Program Files (x86)\cc65\bin'
 $viceBin = 'D:\Program Files (x86)\GTK3VICE-3.9-win64\bin'
 
 .\build.ps1 -Cc65Bin $cc65Bin -ViceBin $viceBin
-.\run-vice.ps1 -ViceBin $viceBin
+.\run-vice-reu.ps1 -ViceBin $viceBin
 ```
 
 The VICE launchers mount the music disk on device 9 and enable a second SID at $D420.
 
 | Expansion | Launcher |
 | --- | --- |
-| REU, 16 MiB by default | `run-vice` |
-| No expansion (test the boot warning) | `run-vice -Expansion none` |
+| No expansion (test the boot warning) | `run-vice` |
 | REU, 16 MiB by default | `run-vice-reu` |
 | GeoRAM, 4 MiB by default | `run-vice-georam` |
 
-Use `-ReuSize` or `-GeoRamSize` to select capacity in KiB. The GeoRAM launcher accepts 512, 1024, 2048 and 4096 KiB. Use 512, 1024 or 2048 KiB to match a physical NeoRAM Remix. At boot, a temporary probe tests REU DMA first, then GeoRAM. If neither device supplies at least 512 KiB, boot stops at the memory requirement notice. Use `run-vice -ReuSize 256` to test an undersized REU.
+Use `-ReuSize` or `-GeoRamSize` to select capacity in KiB. The GeoRAM launcher accepts 512, 1024, 2048 and 4096 KiB. Use 512, 1024 or 2048 KiB to match a physical NeoRAM Remix. At boot, a temporary probe tests REU DMA first, then GeoRAM. If neither device supplies at least 512 KiB, boot stops at the memory requirement notice. Use `run-vice-reu -ReuSize 256` to test an undersized REU.
 
 The six launchers were tested in VICE. With either expansion active, `FORMAT M:`, a file copy to and from `M:`, and `CHKDSK M:` were verified. The NeoRAM Remix cartridge still needs a physical C128 test.
 

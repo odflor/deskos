@@ -21,7 +21,7 @@
  * At end of M:, data[17..18] is the allocated block count and data[19..20]
  * is the total data block count (512 bytes per block).
  * SHELL_STATE returns drive in y and signed exit status in data[0..1] and VRAM KiB in data[2].
- * SHELL_ACTION queues x for execution once the interpreter has returned.
+ * SHELL_ACTION suspends the caller before launching another CMDP.
  * RUN uses y for device, style for flags, and two strings in data
  * (name at 0 and argument tail at 17). */
 enum deskosk_shell_operation {
@@ -29,7 +29,7 @@ enum deskosk_shell_operation {
     KRNL_SHELL_KEY = 0x32,
     KRNL_DIR_OPEN = 0x48, KRNL_DIR_NEXT, KRNL_DIR_CLOSE,
     KRNL_SHELL_STATE = 0x61, KRNL_SHELL_ACTION, KRNL_SHELL_DRIVE,
-    KRNL_SHELL_FORMAT, KRNL_SHELL_BATCH, KRNL_SHELL_MATCH
+    KRNL_SHELL_FORMAT, KRNL_SHELL_FRAME = 0x67 /* $65/$66 retired */
 };
 enum deskosk_shell_action {
     KRNL_SHELL_RUN = 1, KRNL_SHELL_SESSIONS, KRNL_SHELL_EXIT, KRNL_SHELL_BASIC
@@ -37,8 +37,7 @@ enum deskosk_shell_action {
 /* ARGS returns the exact source device in x when the kernel delegates to
  * BASRUN, or KRNL_ARGS_DEFAULT for ordinary calls. */
 #define KRNL_ARGS_DEFAULT 255
-/* SHELL_BATCH keeps interpreter state across CMDP execution.
- * x selects an operation, count is the frame size for GET/PUT/PUSH. */
+/* Private per-instance batch stack in Bank 1. */
 enum deskosk_batch_operation {
     KRNL_BATCH_GET, KRNL_BATCH_PUT, KRNL_BATCH_PUSH, KRNL_BATCH_POP, KRNL_BATCH_CLEAR
 };

@@ -21,6 +21,17 @@ int krnl_bank1_run(unsigned int address);
 void krnl_keyboard_editor_keys(unsigned char enable);
 
 #include "../lib/tui.h"
+#define DESKTOP_APPLICATION 5
+unsigned char krnl_desktop(char* selected);
+unsigned char krnl_cmd_name(const char* name);
+unsigned char krnl_applications(char* selected);
+void krnl_browse_from_shell(void);
+void krnl_shell_frame(void);
+void krnl_status(const char* text);
+void krnl_status_error(const char* text);
+void krnl_console_start(const char* name);
+void krnl_transfer_begin(const char* title, unsigned int size);
+void krnl_shell_menu(void);
 void krnl_service_dispatch(void);
 unsigned char krnl_disk_send_command(unsigned char device, const char* command);
 void krnl_disk_dispatch(void);

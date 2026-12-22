@@ -20,13 +20,9 @@ if (!$ImageName) { $ImageName = 'desk-os.d71' }
 $source = Join-Path $projectRoot 'src\deskos.c'
 $program = Join-Path $buildDir 'kernel.prg'
 $boot = Join-Path $buildDir 'boot.prg'
-$shell = Join-Path $buildDir 'shell.raw'
-$shellImage = Join-Path $buildDir 'shell.bin'
 $map = Join-Path $buildDir 'boot.map'
 $kernelLabels = Join-Path $buildDir 'kernel.lbl'
 $memoryInclude = Join-Path $buildDir 'deskos-memory.inc'
-$appCrt0 = Join-Path $projectRoot 'src\runtime\deskos-app-crt0.s'
-$shellCfg = Join-Path $projectRoot 'cfg\deskos-shell.cfg'
 $bank1Cfg = Join-Path $projectRoot 'cfg\deskos-app-bank1.cfg'
 $bank1Crt0 = Join-Path $projectRoot 'src\runtime\deskos-bank1-crt0.s'
 if ($ImageName -notmatch '^[\w-]+\.d71$') { throw 'Specify a D71 image name.' }
@@ -62,6 +58,8 @@ $kernelCfg = Join-Path $projectRoot 'cfg\deskos.cfg'
 & $cl65 -t c128 -Or -D DESKOS_DISPLAY_BOX -D "DESKOS_BUILD_TAG=0x${tag}UL" -C $kernelCfg -m $map -Ln $kernelLabels -o $program `
     (Join-Path $projectRoot 'src\runtime\deskos-crt0.s') $source `
     (Join-Path $projectRoot 'src\lib\deskosk-tui.c') `
+    (Join-Path $projectRoot 'src\kernel\desktop.c') `
+    (Join-Path $projectRoot 'src\kernel\applications.c') `
     (Join-Path $projectRoot 'src\kernel\deskosk-dispatch.c') `
     (Join-Path $projectRoot 'src\kernel\deskosk-disk.c') `
     (Join-Path $projectRoot 'src\kernel\deskosk-directory.c') `
@@ -81,27 +79,21 @@ function Get-LinkAddress([string] $Labels, [string] $Symbol) {
     return [Convert]::ToInt32($match.Groups[1].Value, 16)
 }
 
-$shellStart = Get-LinkAddress $kernelLabels '_deskos_shell_start'
-$historyStart = Get-LinkAddress $kernelLabels '_deskos_shell_history'
+$probeStart = Get-LinkAddress $kernelLabels '_deskos_probe_start'
 $stackTop = Get-LinkAddress $kernelLabels '_deskos_kernel_stack_top'
-$stackStart = $historyStart + 0x50
-$shellBase = '-D,__SHELL_START__=0x{0:X4}' -f $shellStart
+$stackStart = $stackTop - 0x03AE
+if ($probeStart + 0x200 -gt $stackStart) { throw "Probe overlaps stack." }
+$probeBase = '-D,__PROBE_START__=0x{0:X4}' -f $probeStart
 $probe = Join-Path $buildDir 'ramprobe.prg'
-& $cl65 -t c128 -Wl $shellBase -C (Join-Path $projectRoot 'cfg\deskos-probe.cfg') -o $probe `
+& $cl65 -t c128 -Wl $probeBase -C (Join-Path $projectRoot 'cfg\deskos-probe.cfg') -o $probe `
     (Join-Path $projectRoot 'src\runtime\expanded-probe.s') `
     (Join-Path $projectRoot 'src\kernel\reu.s') `
     (Join-Path $projectRoot 'src\runtime\geo-probe.s')
 if ($LASTEXITCODE) { throw 'CC65 could not compile the expanded memory probe.' }
 $probeSize = (Get-Item -LiteralPath $probe).Length - 2
-& $cl65 -t c128 -O -Wl $shellBase -Wl '-D,__STACKSIZE__=0x0380' -C $shellCfg -o $shell `
-    (Join-Path $projectRoot 'src\apps\shell.c') $appCrt0
-if ($LASTEXITCODE -ne 0) { throw 'CC65 could not compile the shell.' }
-$shellSize = (Get-Item -LiteralPath $shell).Length
-[IO.File]::WriteAllBytes($shellImage, [byte[]](@($languageId) + [IO.File]::ReadAllBytes($shell)))
-
 $kernelSize = (Get-Item -LiteralPath $program).Length - 2
-& $cl65 -t c128 -O -D "KERNEL_IMAGE_SIZE=$kernelSize" -D "SHELL_IMAGE_SIZE=$shellSize" `
-    -D ('DESKOS_SHELL_START=0x{0:X4}u' -f $shellStart) `
+& $cl65 -t c128 -O -D "KERNEL_IMAGE_SIZE=$kernelSize" `
+    -D ('DESKOS_PROBE_START=0x{0:X4}u' -f $probeStart) `
     -D "REU_DRIVER_SIZE=$reuDriverSize" -D "GEO_DRIVER_SIZE=$geoDriverSize" -D "EXPANDED_PROBE_SIZE=$probeSize" `
     -C (Join-Path $projectRoot 'cfg\deskos-boot.cfg') -o $boot `
     (Join-Path $projectRoot 'src\runtime\deskos-boot-crt0.s') `
@@ -120,8 +112,8 @@ $memoryRows = foreach ($segment in $segments) {
     $name, $start, $end, $size = $segment.Groups[1..4].Value
     if ($name -ne 'LOADADDR' -and $size -ne '000000') {
         $endAddress = [Convert]::ToInt32($end, 16)
-        if ($endAddress -ge $shellStart) {
-            throw "Kernel segment $name overlaps the shell."
+        if ($endAddress -ge $probeStart) {
+            throw "Kernel segment $name overlaps the probe."
         }
         '    {{ "{0}", 0x{1}, 0x{2}, 0 }},' -f $name, $start, $end
     }
@@ -129,9 +121,8 @@ $memoryRows = foreach ($segment in $segments) {
 $memoryRows += @(
     '    { TXT_MEM_VIC_BACKUP, 0x0400, 0x05F6, 0 },'
     '    { "M: DRV", 0x1300, 0x13FF, 0 },'
-    ('    {{ TXT_MEM_SHELL_WINDOW, 0x{0:X4}, 0x{1:X4}, 0 }},' -f $shellStart, ($historyStart - 1))
-    ('    {{ "HISTORY", 0x{0:X4}, 0x{1:X4}, 0 }},' -f $historyStart, ($stackStart - 1))
     ('    {{ TXT_MEM_KERNEL_STACK, 0x{0:X4}, 0x{1:X4}, 0 }},' -f $stackStart, ($stackTop - 1))
+    ('    {{ TXT_MEM_FREE, 0x{0:X4}, 0x{1:X4}, 1 }},' -f $probeStart, ($stackStart - 1))
     # The boot loader runs in this range before releasing it to DESK-OS.
     ('    {{ TXT_MEM_FREE, 0x{0:X4}, 0xBFFF, 1 }},' -f $stackTop)
 )
@@ -150,7 +141,7 @@ $tuiMenus = @('deskosk-menu.c', 'deskosk-picker.c', 'deskosk-picker-filter.s' | 
 })
 $musicSource = Join-Path $projectRoot 'src\apps\music.c'
 $sidplayerSource = Join-Path $projectRoot 'src\apps\sidplayer.c'
-foreach ($app in 'hello', 'mem', 'copy', 'chkdsk', 'help', 'run128', 'run64') {
+foreach ($app in 'shell', 'hello', 'mem', 'copy', 'chkdsk', 'help', 'run128', 'run64') {
     $appSource = Join-Path $projectRoot "src\apps\$app.c"
     $appRaw = Join-Path $buildDir "$app.raw"
     $appCmd = Join-Path $buildDir "$app.cmd"
@@ -226,7 +217,7 @@ if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 could not format the D71 image.' }
 & $c1541 -attach $disk `
     -write $boot boot `
     -write $program kernel `
-    -write $shellImage shell `
+    -write (Join-Path $buildDir 'shell.cmd') shell.cmd `
     -write $probe ramprobe `
     -write (Join-Path $buildDir 'reu.drv') reu.drv `
     -write (Join-Path $buildDir 'geo.drv') geo.drv `
@@ -272,5 +263,5 @@ if ($sourceNames.Count) { throw "Missing BASIC files in the D71 directory: $sour
 [IO.File]::WriteAllBytes($disk, $image)
 
 Write-Host "Image created: $disk"
-Write-Host 'Launch VICE with run-vice'
+Write-Host 'Start DESK-OS with run-vice-reu or run-vice-georam. Use run-vice to test without expansion.'
 if ($buildMusic) { & (Join-Path $projectRoot 'tools\make-music-disk.ps1') -ViceBin $ViceBin }

@@ -14,7 +14,7 @@
 #define MENU_X ((KRNL_TUI_WIDTH - MENU_WIDTH) / 2)
 #define SESSION_DISCARD 256
 #define SESSION_CANCEL 257
-#define SESSION_SHELL 258
+#define SESSION_DESKTOP 258
 
 static const char digits[] = "0123456789abcdef";
 static unsigned int pending_target;
@@ -36,21 +36,10 @@ unsigned char krnl_session_hotkey(unsigned char key)
     return key == CTRL_Y || (key == C128_TAB && (SHIFT_FLAGS & C128_ALT));
 }
 
-static void swap_error(const char* reason)
-{
-    const unsigned char x = 15, width = 50;
-
-    krnl_tui_box(x, 9, width, 6, TXT_SESSION_ERROR, TXT_RETURN_KEY);
-    krnl_tui_text_span(x + 1, 11, width - 2, KRNL_TUI_POPUP,
-                  (const unsigned char*)reason);
-    cgetc();
-    gotoxy(0, 15);
-}
-
 static unsigned char session_disk_busy(void)
 {
     if (!krnl_disk_busy()) return 0;
-    swap_error(TXT_SESSION_CLOSE_FILES);
+    krnl_status_error(TXT_SESSION_CLOSE_FILES);
     return 1;
 }
 
@@ -68,10 +57,10 @@ static void remove_session(unsigned char slot)
 static void draw_session(unsigned int target, unsigned char y, unsigned char selected)
 {
     char name[17];
-    const char* label = TXT_SESSION_SHELL;
+    const char* label = "Desktop";
 
     if (target == SESSION_DISCARD) label = TXT_SESSION_DISCARD;
-    else if (target != SESSION_SHELL) {
+    else if (target != SESSION_DESKTOP) {
         krnl_reu_dir_read(target);
         strcpy(name, reu_dir_name);
         name[strcspn(name, ".")] = 0;
@@ -88,7 +77,7 @@ static unsigned int choose_session(unsigned char from_app, unsigned char discard
     unsigned char selected = 0, previous, key, y;
 
     if (from_app) {
-        targets[count++] = SESSION_SHELL;
+        targets[count++] = SESSION_DESKTOP;
     }
     for (slot = 0; slot < reu_slots; ++slot) {
         if (!session_entry(slot) ||
@@ -181,19 +170,21 @@ unsigned char krnl_session_confirm_exit(const char* question)
     return found;
 }
 
-void krnl_session_suspend(void)
+enum destination { CHOOSE, CHILD, DESKTOP };
+
+static void suspend_to(unsigned char dest)
 {
     char name[17], *suffix;
     unsigned char i, slot, count = 0;
     unsigned int target;
 
     if (!mounted) {
-        swap_error(reu_slots ? TXT_SESSION_UNFORMATTED
+        krnl_status_error(reu_slots ? TXT_SESSION_UNFORMATTED
                                      : TXT_SESSION_REU_REQUIRED);
         return;
     }
     if (session_disk_busy()) return;
-    target = select_session(1);
+    target = dest == CHOOSE ? select_session(1) : SESSION_DESKTOP;
     if (target == SESSION_CANCEL) return;
     for (slot = 0; slot < reu_slots; ++slot) {
         if (session_entry(slot)) ++count;
@@ -207,14 +198,42 @@ void krnl_session_suspend(void)
             krnl_bank1_capture_context();
             deskosk_context[KRNL_CONTEXT_DEVICE] = KRNL_REQUEST.device;
             if (!krnl_swap_save(name, deskosk_context, KRNL_CONTEXT_SIZE, active_ram_size)) {
-                pending_target = target;
+                pending_target = dest == CHILD ? krnl_reu_find(name) - 1 : target;
                 bank1_suspend_pending = 1;
                 return;
             }
             break;
         }
     }
-    swap_error(TXT_SESSION_CHECK_SPACE);
+    krnl_status_error(TXT_SESSION_CHECK_SPACE);
+}
+
+void krnl_session_suspend(void)
+{
+    suspend_to(CHOOSE);
+}
+
+void krnl_session_desktop(void)
+{
+    suspend_to(DESKTOP);
+}
+
+unsigned char krnl_session_launch(void)
+{
+    suspend_to(CHILD);
+    return bank1_suspend_pending ? pending_target + 1 : 0;
+}
+
+unsigned char krnl_shell_slot(void)
+{
+    unsigned char slot;
+    if (mounted) {
+        for (slot = 0; slot < reu_slots; ++slot)
+            if (session_entry(slot) && !strncmp(reu_dir_name, "shell", 5) &&
+                strlen(reu_dir_name) == 10 && krnl_swap_available(slot, KRNL_CONTEXT_SIZE))
+                return slot + 1;
+    }
+    return 0;
 }
 
 static void resume_session(unsigned int slot)
@@ -233,15 +252,13 @@ static void resume_session(unsigned int slot)
     if (krnl_swap_restore(name, deskosk_context, KRNL_CONTEXT_SIZE, &active_ram_size) ||
         deskosk_context[1] != 0x4e) {
         krnl_bank1_finish();
-        krnl_tui_reset();
-        cputs(TXT_SESSION_INVALID);
+        krnl_status_error(TXT_SESSION_INVALID);
         return;
     }
     device = deskosk_context[KRNL_CONTEXT_DEVICE];
     if (device && (device < 8 || device > 11)) {
         krnl_bank1_finish();
-        krnl_tui_reset();
-        cputs(TXT_SESSION_INVALID);
+        krnl_status_error(TXT_SESSION_INVALID);
         return;
     }
     name[length - 1] = 0;
@@ -250,17 +267,18 @@ static void resume_session(unsigned int slot)
     KRNL_REQUEST.device = device;
     KRNL_REQUEST.count = KRNL_SESSION_RESUMED;
     krnl_keyboard_editor_keys(1);
+    KRNL_REQUEST.result = 0;
     krnl_bank1_resume();
+    shell_active = 0;
     krnl_keyboard_editor_keys(0);
     krnl_bank1_finish();
-    krnl_tui_reset();
 }
 
 unsigned char krnl_session_menu(void)
 {
     if (session_disk_busy()) return 2;
     if (!mounted) {
-        swap_error(TXT_SESSION_NOT_MOUNTED);
+        krnl_status_error(TXT_SESSION_NOT_MOUNTED);
         return 2;
     }
     pending_target = select_session(0);
@@ -271,4 +289,9 @@ unsigned char krnl_session_menu(void)
 void krnl_session_switch_pending(void)
 {
     resume_session(pending_target);
+}
+
+void krnl_return_to_shell(unsigned char slot)
+{
+    if (slot) resume_session(slot - 1);
 }

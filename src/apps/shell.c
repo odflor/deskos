@@ -17,13 +17,16 @@ static char command_line[CMDLINE_SIZE];
 static int last_exit_code;
 static void (*const service)(void) = (void (*)(void))0x0E00;
 
-static void call(unsigned char operation)
+static unsigned char closing;
+static char deskos_shell_history[CMDLINE_SIZE];
+
+static void gate(unsigned char operation)
 {
     KRNL_REQUEST.operation = operation;
     service();
 }
 
-#define DOS_SHELL_MATCH_SCRATCH
+#include "shell-view.h"
 #include "dos-directory.h"
 
 static void write_text(const char* text, unsigned char raw)
@@ -144,7 +147,7 @@ static void show_version(void)
     for (column = 0; column < sizeof(deskos_colors); ++column) {
         KRNL_REQUEST.x = DESKOS_LOGO_WIDTH + 3 + column * 3;
         KRNL_REQUEST.count = 3;
-        KRNL_REQUEST.data[0] = 0;
+        memset(KRNL_REQUEST.data, 32, 3);
         KRNL_REQUEST.style = deskos_colors[column] | 0x80;
         call(KRNL_CONSOLE_DRAW);
     }
@@ -369,6 +372,7 @@ static void request_run(unsigned char device, const char* name,
     KRNL_REQUEST.y = device;
     KRNL_REQUEST.style = flags;
     call(KRNL_SHELL_ACTION);
+    repaint();
 }
 
 static void select_drive(unsigned char drive)
@@ -402,27 +406,7 @@ static unsigned char read_command(void)
         saved_y = KRNL_REQUEST.y;
         call(KRNL_SHELL_KEY);
         key = KRNL_REQUEST.result;
-        if (KRNL_REQUEST.count) {
-            if (KRNL_REQUEST.count == 1) {
-                if (length) {
-                    position(saved_x >= length ? saved_x - length
-                                               : KRNL_TUI_WIDTH + saved_x - length,
-                             saved_y - (saved_x < length));
-                    command_line[length] = 0;
-                    cputs(command_line);
-                }
-                position(saved_x, saved_y);
-                cursor_state(1);
-                continue;
-            }
-            if (KRNL_REQUEST.count == 3) return 0;
-            position(saved_x, saved_y);
-            cputs("\r\n");
-            cursor_state(0);
-            KRNL_REQUEST.x = KRNL_SHELL_SESSIONS;
-            call(KRNL_SHELL_ACTION);
-            return 0;
-        }
+        if (key == CH_ESC) { closing = 1; return 0; }
         if (key == 0x84) {
             strcpy(command_line, "HELP");
             length = 4;
@@ -432,7 +416,7 @@ static unsigned char read_command(void)
             if (!deskos_shell_history[0]) continue;
             strcpy(command_line, deskos_shell_history);
             recalled = strlen(command_line);
-            x = saved_x >= length ? saved_x - length : KRNL_TUI_WIDTH + saved_x - length;
+            x = saved_x >= length ? saved_x - length : KRNL_VIEW_WIDTH + saved_x - length;
             y = saved_y - (saved_x < length);
             if (recalled < length) {
                 position(x, y);
@@ -453,7 +437,7 @@ static unsigned char read_command(void)
             y = KRNL_REQUEST.y;
             if (x) --x;
             else {
-                x = KRNL_TUI_WIDTH - 1;
+                x = KRNL_VIEW_WIDTH - 1;
                 --y;
             }
             position(x, y);
@@ -571,7 +555,7 @@ static void file_command(char* args, unsigned char rename)
         if (!confirm_delete()) return;
     }
     for (i = 0; i < match_count; ++i) {
-        read_match(i, matched);
+        strcpy(matched, matches[i]);
         if (rename) {
             if (!dos_destination(dst.name, matched, name)) {
                 cputs(TXT_BAD_FILENAME);
@@ -684,8 +668,7 @@ static void execute_command(char* command)
     } else if (!strcmp(command_upper, "VER")) {
         show_version();
     } else if (!strcmp(command_upper, "EXIT")) {
-        KRNL_REQUEST.x = KRNL_SHELL_EXIT;
-        call(KRNL_SHELL_ACTION);
+        closing = 1;
     } else if (command_upper[0] >= 'A' && command_upper[0] <= 'D' &&
                command_upper[1] == ':' && !command_upper[2]) {
         select_drive(command_upper[0] - 'A' + 8);
@@ -715,7 +698,7 @@ static void execute_command(char* command)
     else request_command(command, KRNL_RUN_IMPLICIT, 0);
 }
 
-void main(void)
+static void command_step(void)
 {
     char expanded[CMDLINE_SIZE];
     char* command;
@@ -752,5 +735,15 @@ void main(void)
         cputs("\r\n");
     }
     execute_command(expanded);
+}
+
+
+int main(void)
+{
+    clear_view();
+    repaint();
+    cputs(TXT_BOOT_HELP);
+    while (!closing) command_step();
+    return 0;
 }
 

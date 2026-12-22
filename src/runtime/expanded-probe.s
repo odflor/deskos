@@ -1,9 +1,9 @@
 .import _krnl_reu_probe, _geo_probe
-.import __SHELL_START__
+.import __PROBE_START__
 MIN_BANKS = 8                  ; 512 KiB in 64 KiB banks
 
 .segment "LOADADDR"
-        .word __SHELL_START__
+        .word __PROBE_START__
 .code
         jsr _krnl_reu_probe
         ldx #1

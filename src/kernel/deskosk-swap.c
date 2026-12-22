@@ -8,7 +8,7 @@
 
 #define HEADER_SIZE 16
 #define SWAP_LAYOUT (3 + DESKOS_LANGUAGE_ID)
-#define PROGRESS_X 16
+#define PROGRESS_X 30
 #define PROGRESS_WIDTH 46
 
 static unsigned char progress_pages, progress_width;
@@ -17,13 +17,13 @@ static unsigned char progress_pages, progress_width;
 static const unsigned char signature[] = {0x4B, 0x53, 0x57, 0x50, KRNL_ABI_VERSION};
 static const unsigned long build_tag = DESKOS_BUILD_TAG;
 
-static void show_transfer(const char* title, unsigned int size)
+void krnl_transfer_begin(const char* title, unsigned int size)
 {
     progress_pages = (size + 255) >> 8;
     progress_width = 0;
-    krnl_tui_box(PROGRESS_X, 10, PROGRESS_WIDTH + 2, 6, title, "");
+    krnl_status(title);
     textcolor(COLOR_GRAY2);
-    chlinexy(PROGRESS_X + 1, 13, PROGRESS_WIDTH);
+    chlinexy(PROGRESS_X + 1, KRNL_STATUS_ROW, PROGRESS_WIDTH);
 }
 
 void __fastcall__ krnl_swap_progress(unsigned int remaining)
@@ -34,7 +34,7 @@ void __fastcall__ krnl_swap_progress(unsigned int remaining)
     if (width == progress_width) return;
     textcolor(COLOR_LIGHTBLUE);
     revers(1);
-    cclearxy(PROGRESS_X + 1 + progress_width, 13, width - progress_width);
+    cclearxy(PROGRESS_X + 1 + progress_width, KRNL_STATUS_ROW, width - progress_width);
     revers(0);
     progress_width = width;
 }
@@ -48,7 +48,7 @@ unsigned char krnl_swap_save(const char* name, const void* context,
     if (!mounted || !ram_size || ram_size > CMDP_BANK1_SIZE ||
         context_size > REU_BLOCK_SIZE - HEADER_SIZE ||
         krnl_reu_find(name) || !(slot = krnl_reu_find(""))) return 1;
-    show_transfer(TXT_SESSION_SAVING, ram_size);
+    krnl_transfer_begin(TXT_SESSION_SAVING, ram_size);
     memcpy(header, signature, sizeof(signature));
     header[5] = context_size;
     header[6] = context_size >> 8;
@@ -110,7 +110,7 @@ unsigned char krnl_swap_restore(const char* name, void* context,
     size = read_swap_size(slot, context_size);
     if (!size ||
         !krnl_reu_file_transfer(slot, HEADER_SIZE, context, context_size, 0x91)) return 1;
-    show_transfer(TXT_SESSION_LOADING, size);
+    krnl_transfer_begin(TXT_SESSION_LOADING, size);
     if (!krnl_reu_swap_payload(slot, size, 0x91)) return 1;
     *ram_size = size;
     return 0;

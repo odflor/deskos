@@ -1,20 +1,26 @@
 #ifndef DESKOS_DOS_BATCH_H
 #define DESKOS_DOS_BATCH_H
 
-/* Only the current frame is needed in the shell. The kernel keeps all frames
- * while the shell returns to launch a CMDP or its RAM is reused. */
-static struct deskosk_batch_frame batch;
-static unsigned char batch_active;
+/* Batch state belongs to the suspended interpreter instance. */
+static struct deskosk_batch_frame batch, frames[KRNL_BATCH_DEPTH];
+static unsigned char batch_active, depth;
 
 static unsigned char batch_state(unsigned char operation)
 {
-    KRNL_REQUEST.x = operation;
-    if (operation == KRNL_BATCH_PUT || operation == KRNL_BATCH_PUSH)
-        memcpy(KRNL_REQUEST.data, &batch, sizeof(batch));
-    call(KRNL_SHELL_BATCH);
-    if (operation == KRNL_BATCH_GET && KRNL_REQUEST.result)
-        memcpy(&batch, KRNL_REQUEST.data, sizeof(batch));
-    return KRNL_REQUEST.result;
+    if (operation == KRNL_BATCH_CLEAR) depth = 0;
+    else if (operation == KRNL_BATCH_POP) {
+        if (depth) --depth;
+    } else {
+        if (operation == KRNL_BATCH_PUSH) {
+            if (depth >= KRNL_BATCH_DEPTH) return 0;
+            ++depth;
+        }
+        if (!depth) return 0;
+        if (operation == KRNL_BATCH_GET) batch = frames[depth - 1];
+        else frames[depth - 1] = batch;
+        return 1;
+    }
+    return 0;
 }
 
 typedef struct {

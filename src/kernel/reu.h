@@ -10,6 +10,10 @@
 #define EXPANDED_DRIVER_ENTRY 0x1307u
 #define EXPANDED_BANK1 0x08
 
+enum volume_status { VOLUME_INCOMPATIBLE, VOLUME_READY, VOLUME_READ_ERROR };
+unsigned char krnl_reu_mount(void);
+unsigned char krnl_reu_format(void);
+
 unsigned char krnl_expanded_transfer(unsigned int address, unsigned char bank,
                                      void* buffer, unsigned int size, unsigned char command);
 

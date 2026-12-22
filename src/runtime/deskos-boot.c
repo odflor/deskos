@@ -94,12 +94,6 @@ static unsigned char load_image(const char* name, unsigned int address,
     return offset == size;
 }
 
-unsigned char boot_load_shell(void)
-{
-    static const unsigned char language = DESKOS_LANGUAGE_ID;
-    return load_image("shell", DESKOS_SHELL_START, SHELL_IMAGE_SIZE, &language, 1);
-}
-
 unsigned int boot_status(void)
 {
     unsigned char reu = expansion_banks;
@@ -144,14 +138,14 @@ static void load_expansion(void)
         (unsigned char)EXPANDED_DRIVER_ADDRESS, EXPANDED_DRIVER_ADDRESS >> 8
     };
     static const unsigned char probe_header[] = {
-        (unsigned char)DESKOS_SHELL_START, DESKOS_SHELL_START >> 8
+        (unsigned char)DESKOS_PROBE_START, DESKOS_PROBE_START >> 8
     };
     unsigned int detected;
 
 retry:
-    if (!load_image("ramprobe", DESKOS_SHELL_START, EXPANDED_PROBE_SIZE,
+    if (!load_image("ramprobe", DESKOS_PROBE_START, EXPANDED_PROBE_SIZE,
                     probe_header, sizeof(probe_header))) goto failed;
-    detected = ((unsigned int (*)(void))DESKOS_SHELL_START)();
+    detected = ((unsigned int (*)(void))DESKOS_PROBE_START)();
     expansion_hardware = detected >> 8;
     expansion_banks = detected;
     if (expansion_hardware == KRNL_EXPANDED_REU) {
@@ -162,6 +156,8 @@ retry:
                        header, sizeof(header))) return;
     } else {
         volatile unsigned int delay;
+        /* BOOT has not entered the kernel's mixed-case character set yet. */
+        cbm_k_bsout(14);
         textcolor(COLOR_WHITE);
         cputsxy(14, 18, TXT_REU_REQUIRED);
         for (;;) {

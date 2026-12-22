@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kernel/deskosk-context.h"
+#include "kernel/deskosk-swap.h"
 #include "kernel/deskosk-internal.h"
 #include "kernel/reu.h"
 #include "kernel/filename.h"
@@ -22,6 +23,7 @@
 unsigned char current_drive = 8;
 static unsigned char program_drive;
 unsigned char shell_active;
+static unsigned char caller_slot, keep_output;
 static unsigned char shell_action, shell_run_flags;
 static int last_exit_code;
 static char shell_name[17], shell_arguments[KRNL_SHELL_ARGUMENT_SIZE];
@@ -41,36 +43,36 @@ static unsigned int little_endian_word(const unsigned char* bytes)
            ((unsigned int)bytes[1] << 8);
 }
 
-static void print_unsigned(unsigned long value, unsigned char width, char pad)
+static void directory_error(unsigned char error)
 {
-    char digits[11];
-    unsigned char length;
-
-    ultoa(value, digits, 10);
-    length = strlen(digits);
-    while (length < width) {
-        cputc(pad);
-        ++length;
-    }
-    cputs(digits);
+    char line[48], number[4], drive[] = "A:";
+    drive[0] = program_drive ? 'A' + program_drive - 8 : 'M';
+    strcpy(line, TXT_ERROR_PREFIX);
+    strcat(line, utoa(error, number, 10));
+    strcat(line, TXT_ERROR_ACTION "RUN" TXT_ERROR_DRIVE);
+    krnl_status_error(strcat(line, drive));
 }
 
-static void directory_error(unsigned char error, const char* action)
+static unsigned char same_prg_name(const char* left, const char* right);
+
+unsigned char krnl_cmd_name(const char* name)
 {
-    cputs(TXT_ERROR_PREFIX);
-    print_unsigned(error, 0, ' ');
-    cputs(TXT_ERROR_ACTION);
-    cputs(action);
-    cputs(TXT_ERROR_DRIVE);
-    cputc(program_drive ? 'A' + program_drive - 8 : 'M');
-    cputs(":.\r\n");
+    unsigned char i;
+    unsigned int length = strlen(name);
+    if (length <= 4 || length > KRNL_FILENAME_MAX ||
+        !same_prg_name(name + length - 4, ".cmd")) return 0;
+    /* Use the literal directory spelling, never an IEC command or pattern. */
+    if (*name == '$' || *name == '@' || strpbrk(name, "\"*?:,")) return 0;
+    for (i = 0; i < length; ++i)
+        if (((unsigned char)name[i] & 127) < 32) return 0;
+    return 1;
 }
 
 static unsigned char make_program_name(const char* requested, char* name)
 {
     unsigned int length = (unsigned int)strlen(requested);
 
-    if (!krnl_valid_filename(requested)) {
+    if (!krnl_valid_filename(requested) && !krnl_cmd_name(requested)) {
         return 1;
     }
     strcpy(name, requested);
@@ -113,7 +115,7 @@ static unsigned char open_program(const char* name)
 static int run_program(const char* requested)
 {
     unsigned char header[CMDP_HEADER_SIZE];
-    char name[32];
+    char name[32], label[26];
     unsigned int load_address;
     unsigned int entry_offset;
     unsigned int payload_size, ram_size;
@@ -122,14 +124,18 @@ static int run_program(const char* requested)
     unsigned int copied, chunk;
     int exit_code;
 
+    keep_output = 0;
     if (make_program_name(requested, name) != 0) {
-        cputs(TXT_BAD_NAME);
+        krnl_status_error(TXT_BAD_NAME);
         return 1;
     }
 
+    strcpy(label, " Loading ");
+    strcat(label, name);
+    krnl_status(label);
     result = open_program(name);
     if (result != 0) {
-        directory_error((unsigned char)result, "RUN");
+        directory_error((unsigned char)result);
         return 1;
     }
 
@@ -151,12 +157,12 @@ static int run_program(const char* requested)
 
     if (header[12] != KRNL_ABI_VERSION) {
         close_program();
-        cputs(TXT_BAD_ABI);
+        krnl_status_error(TXT_BAD_ABI);
         return 1;
     }
     if (header[15] && header[15] != DESKOS_LANGUAGE_ID) {
         close_program();
-        cputs(TXT_BAD_LANGUAGE);
+        krnl_status_error(TXT_BAD_LANGUAGE);
         return 1;
     }
 
@@ -171,6 +177,7 @@ static int run_program(const char* requested)
         load_address != CMDP_BANK1_START || ram_size > CMDP_BANK1_SIZE)
         goto invalid_cmdp;
 
+    krnl_transfer_begin(label, payload_size);
     krnl_bank1_prepare(program_drive);
     copied = 0;
     while (copied < payload_size) {
@@ -181,25 +188,34 @@ static int run_program(const char* requested)
         if (read_program(KRNL_REQUEST.data, chunk) != (int)chunk) {
             close_program();
             krnl_bank1_finish();
-            cputs(TXT_LOAD_FAILED);
+            krnl_status_error(TXT_LOAD_FAILED);
             return 1;
         }
         KRNL_REQUEST.count = (unsigned char)chunk;
         krnl_bank1_store(load_address + copied);
         copied += chunk;
+        krnl_swap_progress(payload_size - copied);
     }
     close_program();
     krnl_keyboard_editor_keys(1);
     krnl_session_set_program(name, ram_size);
+    if ((flags & CMDP_FLAG_KEEP_SCREEN) && !same_prg_name(name, "shell.cmd"))
+        krnl_console_start(name);
+    else {
+        krnl_status("");
+        textcolor(KRNL_TUI_TEXT);
+        gotoxy(0, 0);
+    }
     exit_code = krnl_bank1_run(load_address + entry_offset);
+    keep_output = !shell_active && (flags & CMDP_FLAG_KEEP_SCREEN);
+    shell_active = 0;
     krnl_keyboard_editor_keys(0);
     krnl_bank1_finish();
-    if (!(flags & CMDP_FLAG_KEEP_SCREEN)) krnl_tui_reset();
     return exit_code;
 
 invalid_cmdp:
     close_program();
-    cputs(TXT_BAD_CMDP);
+    krnl_status_error(TXT_BAD_CMDP);
     return 1;
 }
 
@@ -249,9 +265,43 @@ static unsigned char iec_file_type(char* name, unsigned char fold_prg)
 unsigned char reu_detected, reu_slots, expanded_hardware;
 static unsigned char vdc_vram_kib;
 unsigned char krnl_vdc_vram_kib(void);
-unsigned char krnl_reu_mount(void);
-void krnl_reu_format(void);
 unsigned char mounted;
+
+static void require_volume(void)
+{
+    unsigned char key, status = krnl_reu_mount();
+    const char* reason = TXT_VOLUME_READ_ERROR;
+
+    if (status == VOLUME_INCOMPATIBLE) {
+        krnl_tui_reset();
+        krnl_tui_box(8, 8, 64, 9, TXT_VOLUME_TITLE, TXT_VOLUME_KEYS);
+        textcolor(COLOR_WHITE);
+        cputsxy(11, 11, TXT_VOLUME_MISSING);
+        cputsxy(11, 12, TXT_VOLUME_ERASE);
+        cputsxy(11, 14, TXT_VOLUME_ASK);
+        do {
+            key = cgetc();
+        } while (key != DESKOS_YES_LOWER && key != DESKOS_YES_UPPER &&
+                 key != 'n' && key != 'N' && key != CH_ESC);
+        reason = TXT_VOLUME_CANCEL;
+        if (key == DESKOS_YES_LOWER || key == DESKOS_YES_UPPER) {
+            cclearxy(11, 14, 58);
+            cputsxy(11, 14, TXT_VOLUME_BUSY);
+            reason = TXT_FORMAT_FAILED;
+            if (krnl_reu_format()) {
+                status = krnl_reu_mount();
+                if (status == VOLUME_READ_ERROR) reason = TXT_VOLUME_READ_ERROR;
+            }
+        }
+    }
+    if (status != VOLUME_READY) {
+        krnl_tui_reset();
+        krnl_tui_box(8, 9, 64, 7, TXT_VOLUME_TITLE, TXT_VOLUME_STOP);
+        cputsxy(11, 12, reason);
+        for (;;) cgetc();
+    }
+    mounted = 1;
+}
 
 static unsigned char program_exists(char* name, unsigned char fold_prg)
 {
@@ -277,7 +327,7 @@ static unsigned char run_requested(void)
     unsigned char prg, found;
 
     if (make_program_name(shell_name, name)) {
-        cputs(shell_run_flags & KRNL_RUN_IMPLICIT ?
+        krnl_status_error(shell_run_flags & KRNL_RUN_IMPLICIT ?
               TXT_BAD_COMMAND : TXT_BAD_NAME);
         if (!(shell_run_flags & KRNL_RUN_QUIET_STATUS) &&
             !(shell_run_flags & KRNL_RUN_IMPLICIT)) last_exit_code = 1;
@@ -293,7 +343,7 @@ static unsigned char run_requested(void)
         }
         if (found) strcpy(shell_name, name);
         else if (shell_run_flags & KRNL_RUN_IMPLICIT) {
-            cputs(TXT_BAD_COMMAND);
+            krnl_status_error(TXT_BAD_COMMAND);
             return 0;
         }
     }
@@ -301,51 +351,26 @@ static unsigned char run_requested(void)
     return 1;
 }
 
-static struct deskosk_batch_frame batch_frames[KRNL_BATCH_DEPTH];
-static unsigned char batch_depth;
-
-static void shell_batch_service(void)
+void krnl_browse_from_shell(void)
 {
-    struct deskosk_batch_frame* frame;
-
-    switch (KRNL_REQUEST.x) {
-        case KRNL_BATCH_CLEAR:
-            batch_depth = 0;
-            return;
-        case KRNL_BATCH_POP:
-            if (batch_depth) --batch_depth;
-            return;
-    }
-    if (KRNL_REQUEST.x == KRNL_BATCH_PUSH && batch_depth < KRNL_BATCH_DEPTH) {
-        ++batch_depth;
-    } else if (!batch_depth || KRNL_REQUEST.x > KRNL_BATCH_PUT) {
-        return;
-    }
-    frame = &batch_frames[batch_depth - 1];
-    if (KRNL_REQUEST.x == KRNL_BATCH_GET)
-        memcpy(KRNL_REQUEST.data, frame, sizeof(*frame));
-    else
-        memcpy(frame, KRNL_REQUEST.data, sizeof(*frame));
-    KRNL_REQUEST.result = 1;
+    if (!krnl_applications(shell_name)) return;
+    program_drive = current_drive;
+    shell_run_flags = 0;
+    shell_arguments[0] = 0;
+    caller_slot = krnl_session_launch();
+    if (caller_slot) shell_action = KRNL_SHELL_RUN;
 }
 
 unsigned char krnl_shell_dispatch(void)
 {
     unsigned char device = KRNL_REQUEST.y;
+    if (KRNL_REQUEST.operation == KRNL_SHELL_FRAME) {
+        shell_active = 1;
+        krnl_shell_frame();
+        return 1;
+    }
     if (!shell_active) return 0;
     switch (KRNL_REQUEST.operation) {
-        case KRNL_SHELL_BATCH:
-            shell_batch_service();
-            break;
-        case KRNL_SHELL_MATCH:
-            /* The shell runs only while the Bank 1 application window is idle. */
-            if (KRNL_REQUEST.x == 255) break;
-            KRNL_REQUEST.count = 17;
-            if (KRNL_REQUEST.style)
-                krnl_bank1_store(CMDP_BANK1_START + (unsigned int)KRNL_REQUEST.x * 17);
-            else
-                krnl_bank1_fetch(CMDP_BANK1_START + (unsigned int)KRNL_REQUEST.x * 17);
-            break;
         case KRNL_SHELL_STATE:
             KRNL_REQUEST.y = current_drive;
             KRNL_REQUEST.data[0] = (unsigned char)last_exit_code;
@@ -362,16 +387,20 @@ unsigned char krnl_shell_dispatch(void)
             break;
         case KRNL_SHELL_FORMAT:
             if (reu_slots && (!mounted || KRNL_REQUEST.style)) {
-                krnl_reu_format();
-                mounted = krnl_reu_mount();
+                mounted = krnl_reu_format() && krnl_reu_mount() == VOLUME_READY;
                 KRNL_REQUEST.result = mounted;
             }
             break;
         case KRNL_SHELL_KEY:
             KRNL_REQUEST.result = cgetc();
             KRNL_REQUEST.count = 0;
-            if (krnl_session_hotkey(KRNL_REQUEST.result))
-                KRNL_REQUEST.count = 1 + krnl_session_menu();
+            if (KRNL_REQUEST.result == CH_F5 || KRNL_REQUEST.result == CH_F7 ||
+                krnl_session_hotkey(KRNL_REQUEST.result)) {
+                if (KRNL_REQUEST.result == CH_F7) krnl_shell_menu();
+                else if (KRNL_REQUEST.result == CH_F5) krnl_browse_from_shell();
+                else krnl_session_suspend();
+                KRNL_REQUEST.count = 1;
+            }
             break;
         case KRNL_SHELL_ACTION:
             if (KRNL_REQUEST.x == KRNL_SHELL_RUN) {
@@ -382,8 +411,9 @@ unsigned char krnl_shell_dispatch(void)
                 strcpy(shell_arguments, (char*)KRNL_REQUEST.data + KRNL_SHELL_ARGUMENT_OFFSET);
                 program_drive = device;
                 shell_run_flags = KRNL_REQUEST.style;
+                caller_slot = krnl_session_launch();
+                if (caller_slot) shell_action = KRNL_SHELL_RUN;
             }
-            shell_action = KRNL_REQUEST.x;
             break;
         default:
             return 0;
@@ -391,58 +421,74 @@ unsigned char krnl_shell_dispatch(void)
     return 1;
 }
 
+/* A successful launch has parked the calling interpreter in M:. Drain
+ * requests iteratively so nested commands never nest Bank 1 gateways. */
 void main(void)
 {
     int result;
-    void (*shell)(void) = (void (*)(void))deskos_shell_start;
+    unsigned char action, slot, parent, flags;
 
-    while (!DESKOS_BOOT_LOAD_SHELL()) {
-        gotoxy(0, 23);
-        cputs(TXT_INSERT_DISK);
-        cgetc();
-    }
     krnl_tui_reset();
-    cputs(TXT_BOOT_BANNER);
     vdc_vram_kib = krnl_vdc_vram_kib();
-    cputs(vdc_vram_kib == 64 ? "64 KB" : "16 KB");
-    cputs(TXT_BOOT_VRAM);
     result = DESKOS_BOOT_STATUS();
     reu_detected = (unsigned char)result;
     expanded_hardware = result >> 8;
-    if (reu_detected > 1) {
-        reu_slots = reu_detected >= 16 ? 255 : (reu_detected << 4) - 1;
-        mounted = krnl_reu_mount();
-    }
-    krnl_session_boot_notice();
-    deskos_shell_history[0] = 0;
-    cputs(TXT_BOOT_HELP);
+    reu_slots = reu_detected >= 16 ? 255 : (reu_detected << 4) - 1;
+    require_volume();
 
     for (;;) {
-        shell_action = 0;
+        if (!mounted) require_volume();
         krnl_bank1_prepare(current_drive);
-        shell_active = 1;
-        shell();
-        shell_active = 0;
+        krnl_keyboard_editor_keys(1);
+        action = krnl_desktop(shell_name);
+        krnl_keyboard_editor_keys(0);
+        slot = action == KRNL_SHELL_RUN ? krnl_shell_slot() : 0;
         krnl_bank1_finish();
-
-        if (shell_action == KRNL_SHELL_RUN && run_requested()) {
-            result = run_program(shell_name);
-            if (shell_action == KRNL_SHELL_BASIC) {
-                program_drive = 8;
-                result = run_program("basrun.cmd");
+        shell_action = bank1_suspend_pending = 0;
+        if (action == KRNL_SHELL_SESSIONS) krnl_session_switch_pending();
+        else if (slot) krnl_return_to_shell(slot);
+        else if (action == DESKTOP_APPLICATION) {
+            program_drive = current_drive;
+            last_exit_code = run_program(shell_name);
+            if (!bank1_suspend_pending && keep_output) {
+                krnl_status(" Press a key to return to desktop.");
+                cgetc();
             }
-            if (!(shell_run_flags & KRNL_RUN_QUIET_STATUS)) last_exit_code = result;
-            cmdp_arguments = "";
-            cmdp_basic_drive = KRNL_ARGS_DEFAULT;
-        } else if (shell_action == KRNL_SHELL_SESSIONS) {
-            krnl_session_switch_pending();
-        } else if (shell_action == KRNL_SHELL_EXIT && krnl_session_confirm_exit(TXT_SESSION_ASK_EXIT)) {
-            cputs(TXT_POWER_OFF);
-            for (;;) cgetc();
         }
+        else {
+            program_drive = 8;
+            run_program("shell.cmd");
+        }
+
         while (bank1_suspend_pending) {
             bank1_suspend_pending = 0;
-            krnl_session_switch_pending();
+            if (shell_action != KRNL_SHELL_RUN) {
+                krnl_session_switch_pending();
+                continue;
+            }
+            parent = caller_slot;
+            flags = shell_run_flags;
+            shell_action = 0;
+            krnl_status(" Looking up program...");
+            keep_output = 0;
+            if (run_requested()) {
+                result = run_program(shell_name);
+                if (shell_action == KRNL_SHELL_BASIC) {
+                    shell_action = 0;
+                    program_drive = 8;
+                    result = run_program("basrun.cmd");
+                }
+                if (!(flags & KRNL_RUN_QUIET_STATUS)) last_exit_code = result;
+                cmdp_arguments = "";
+                cmdp_basic_drive = KRNL_ARGS_DEFAULT;
+            }
+            if (!bank1_suspend_pending) {
+                if (keep_output) {
+                    krnl_status(" Press a key to return to Shell.");
+                    cgetc();
+                }
+                krnl_return_to_shell(parent);
+            }
         }
     }
 }

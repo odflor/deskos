@@ -2,15 +2,13 @@
 .include "zeropage.inc"
 
 .export __STARTUP__ : absolute = 1
-.import zerobss, initlib, _main, _boot_load_shell, _boot_status
+.import zerobss, initlib, _main, _boot_status
 
 .segment "LOADADDR"
         .word $B380
 
 .segment "STARTUP"
         jmp start
-        ; Kernel delegates the first shell load to the splash loader.
-        jmp _boot_load_shell
         jmp _boot_status
 
 start:

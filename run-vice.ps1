@@ -5,7 +5,7 @@ param(
     [ValidateSet(512, 1024, 2048, 4096)]
     [int] $GeoRamSize = 4096,
     [ValidateSet('none', 'reu', 'georam')]
-    [string] $Expansion = 'reu',
+    [string] $Expansion = 'none',
     [string[]] $ViceArguments = @()
 )
 
@@ -18,6 +18,14 @@ $vice = Join-Path $ViceBin 'x128.exe'
 if (!(Test-Path -LiteralPath $vice)) { throw "VICE not found: $vice" }
 $image = 'desk-os.d71'
 $disk = Join-Path $projectRoot "build\$image"
+# A running VICE may still have the previous disk locked. A subsequent
+# normal build of desk-os.d71 takes precedence over this staged image.
+$staged = Join-Path $projectRoot 'build\desk-os-next.d71'
+if ((Test-Path -LiteralPath $staged) -and
+    (!(Test-Path -LiteralPath $disk) -or
+     (Get-Item -LiteralPath $staged).LastWriteTimeUtc -gt (Get-Item -LiteralPath $disk).LastWriteTimeUtc)) {
+    $disk = $staged
+}
 $musicDisk = Join-Path $projectRoot 'build\music.d71'
 
 if (-not (Test-Path $disk)) {

@@ -248,13 +248,15 @@ unsigned char krnl_reu_mount(void)
     first_data = (fat_base >> 9) + (total_blocks >> 8);
     next_free = first_data;
     cursor_slot = 0;
-    if (!krnl_expanded_transfer(0, 0, header, sizeof(header), 0x91) ||
-        memcmp(header, signature, sizeof(signature)) || header[5] != reu_detected) return 0;
+    if (!krnl_expanded_transfer(0, 0, header, sizeof(header), 0x91))
+        return VOLUME_READ_ERROR;
+    if (memcmp(header, signature, sizeof(signature)) || header[5] != reu_detected)
+        return VOLUME_INCOMPATIBLE;
     /* CHKDSK checks ownership before reclaiming unpublished chains. */
-    return 1;
+    return VOLUME_READY;
 }
 
-void krnl_reu_format(void)
+unsigned char krnl_reu_format(void)
 {
     unsigned char header[6], zeros[128];
     unsigned int block, offset;
@@ -262,8 +264,8 @@ void krnl_reu_format(void)
     memset(zeros, 0, sizeof(zeros));
     for (block = 0; block < first_data; ++block)
         for (offset = 0; offset < REU_BLOCK_SIZE; offset += sizeof(zeros))
-            if (!block_dma(block, offset, zeros, sizeof(zeros), 0x90)) return;
+            if (!block_dma(block, offset, zeros, sizeof(zeros), 0x90)) return 0;
     memcpy(header, signature, sizeof(signature));
     header[5] = reu_detected;
-    krnl_expanded_transfer(0, 0, header, sizeof(header), 0x90);
+    return krnl_expanded_transfer(0, 0, header, sizeof(header), 0x90);
 }

@@ -7,7 +7,7 @@ These decisions take precedence over the 0.5 prototype and historical plans belo
 ### Execution and storage
 
 - Kernel and desktop share one resident Bank 0 program with small accessories. Only one Bank 1 CMDP runs at a time. Ordinary applications cooperate through events and access hardware and I/O through the ABI. This is a programming contract. No preemptive multitasking.
-- A REU or GeoRAM with at least 512 KiB (524,288 bytes) is mandatory. Without suitable memory, stop at a permanent color-changing requirements notice. Keep M: for files and swap.
+- A REU or GeoRAM with at least 512 KiB (524,288 bytes) is mandatory. Without suitable memory, stop at a permanent color-changing requirements notice. The desktop requires M: for files and swap. On an incompatible signature, version or capacity, warn about losing files and sessions. Only Y authorizes formatting. N or Esc stops startup without formatting. Read errors stop startup without offering a format. Verify the mount before continuing.
 - Save each instance's execution context, declared memory, geometry, scroll offset and visual backing in expanded memory. A full 78 × 21 character and attribute copy takes 3,276 bytes. Repaint exposed inactive areas from that copy.
 - Selecting another CMDP by pointer, Alt+Tab or session swaps the current application out and restores the target. Report progress in the status line. Block switching with open IEC or M: files. Cancel and notify on insufficient space, preserving the active instance. After reboot offer compatible saved sessions only in the hamburger Sessions submenu for manual recovery.
 - SHELL becomes a CMDP. Suspend it when launching a child in a new window and return to it when the child exits. Closing the last application leaves the desktop active.
@@ -23,6 +23,7 @@ These decisions take precedence over the 0.5 prototype and historical plans belo
 ### Menus, applications and files
 
 - The hamburger contains About, Calculator, Notes, .mus player, future text chat, Puzzle, Calendar, Shell, Control Panel, Sessions and Return to desktop. Small Bank 0 accessories stay on top when unfocused without swapping. Provide a global text clipboard.
+- Power off is the last System menu entry. Block shutdown with open files. List suspended sessions and allow cancellation with N or Esc. After confirmation, or immediately without suspended sessions, halt with the safe power-off message. EXIT closes only the shell.
 - Calendar, Shell, Control Panel and file manager are Bank 1 CMDPs. Control Panel saves preferences to a file read at startup. All CMDPs allow multiple instances. Only hamburger shortcuts reuse an existing instance. Sessions selects a specific instance. Shortcut selection among multiple matches remains open.
 - Desktop launching is menu based. Scan the active drive for CMDPs on drive change and rebuild Applications without a persistent registry. Account for media replacement on the same IEC device. Fixed associations are .TXT → EDIT, .BAS → BASIC, .MUS → music playback and .CMD → loader. Deletion is permanent, without trash.
 - Accept Commodore filenames up to 16 PETSCII bytes including spaces and device-valid special characters. Quote names containing spaces in commands and strip syntax quotes. Preserve $5F (left arrow). Distinguish literals from patterns and disk commands.
@@ -30,7 +31,9 @@ These decisions take precedence over the 0.5 prototype and historical plans belo
 
 ### ABI transition
 
-Desktop protocol revision 1 extends ABI 1 over the existing gateway and mailbox. See the [C contract](../src/kernel/desktop-abi.h). Check KRNL_DESKTOP_QUERY before use. Available today are clipped maximized output, status spans, keyboard polling and the existing 512-byte PETSCII clipboard. Dynamic windows, menus, pointer and exclusive game mode remain pending. The prototype still boots into the Bank 0 shell and retains legacy console calls.
+Desktop protocol revision 1 extends ABI 1 over the existing gateway and mailbox. See the [C contract](../src/kernel/desktop-abi.h). Check KRNL_DESKTOP_QUERY before use. Available today are clipped maximized output, status spans, keyboard polling and the existing 512-byte PETSCII clipboard. Dynamic windows, application-defined menus, pointer and exclusive game mode remain pending. Boot opens the resident desktop. F7 or Return opens System. SHELL.CMD loads in Bank 1 with a maximized view, per-instance visual backing and batch frames. A mounted M: enables suspension, child launch and return to the shell. Other applications retain legacy output.
+
+F5 or F7 → Applications opens the directory from the desktop or SHELL. List .cmd PRGs in pages of 16. A–D and M change drives. F5 rereads the medium. Close the directory before launch and validate the header at load time. Keep the previous screen visible while loading and report progress and errors on the status line.
 
 ## Historical 0.5 prototype reference
 
