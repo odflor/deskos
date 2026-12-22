@@ -12,19 +12,33 @@ Este documento transfiere a Codex el contexto de diseño acordado con el propiet
 - Plataforma objetivo: C128 en modo nativo, CPU 8502, VDC de 80 columnas, aprovechando el KERNAL nativo. Toolchain de referencia: cc65, target c128, Visual Studio Code con Codex.
 - Priorizar rendimiento, economía de memoria y soluciones apropiadas para hardware de 8 bits. No intentar reproducir internamente un SO moderno.
 
-## 3. Experiencia de usuario — decisiones aprobadas
+## 3. Arquitectura aprobada del escritorio
 
-La identidad visual combina Macintosh clásico (metáfora de escritorio), FoxPro para DOS (UX y controles TUI) y Norton Desktop (organización de aplicaciones y archivos). La interacción debe inspirarse principalmente en FoxPro para DOS.
+Estas decisiones prevalecen sobre el prototipo 0.5 y los planes históricos. El código sigue en transición. La referencia visual combina FoxPro para DOS, GEOS 128, Macintosh clásico y Norton Desktop, con prioridad para la interacción de FoxPro.
 
-- Interfaz nativa de texto de 80 columnas; usar como referencia la fuente original del C128 en modo 80 columnas, redefiniendo caracteres cuando corresponda.
-- Ratón en puerto físico 1; joystick en puerto físico 2. El panel de control permite seleccionar cuál controla el puntero sin intercambiar conexiones.
-- Fondos de escritorio configurables y temas de colores seleccionables.
-- Accesorios propios: calendario, calculadora, notas, reproductor musical de archivos .mus; chat contemplado como posible accesorio.
-- La reproducción musical de fondo y el chat son funcionalidades que encajan en DESK-OS, no objetivos que deban trasladarse a CMD-OS.
+### Ejecución y memoria
 
-### Propuestas de UX pendientes de aprobación detallada
+- Kernel y desktop forman un solo programa residente en banco 0. También residen allí los accesorios pequeños. Banco 1 admite un único CMDP en ejecución. Sin multitarea preventiva. Los CMDP ordinarios cooperan mediante eventos y usan la ABI para la entrada, la salida y el acceso al hardware. El cumplimiento depende también del programa.
+- Se requiere una REU o GeoRAM de al menos 512 KiB (524.288 bytes). Sin expansión compatible, mostrar un aviso permanente con el requisito y variación de colores y detener el arranque. Conservar M: para archivos y swap.
+- Cada instancia conserva contexto, memoria declarada, geometría, desplazamiento y respaldo visual independiente en la expansión. Una superficie completa de 78 × 21 con atributos ocupa 3.276 bytes. Reconstruir las zonas expuestas de ventanas inactivas desde su respaldo.
+- Al cambiar entre CMDP mediante puntero, Alt+Tab o selección de sesión, guardar el actual y cargar el destino. Informar del progreso en la barra de estado. Prohibir el intercambio con archivos abiertos en IEC o M:. Si falta espacio, cancelar, avisar y conservar la sesión activa. Al reiniciar, ofrecer las sesiones compatibles solo en el submenú Sesiones de la hamburguesa para recuperación manual.
+- SHELL es un CMDP. Al lanzar otro programa, suspender SHELL, abrir una ventana nueva y volver al intérprete cuando termine el programa. Al cerrar la última aplicación, permanecer en el desktop.
 
-Barra de menús superior, ventanas superpuestas, iconos de varias celdas, cuadros de diálogo, botones, listas, campos de edición, barras de desplazamiento, sombras, navegación completa por teclado, TAB/ALT/ESC/ENTER, indicadores de mensajes y música, administrador de archivos, papelera, panel de control. Evaluar atajos y comportamiento exacto con el propietario. No asumir que existe un gestor de ventanas implementado.
+### Ventanas e interacción
+
+- Pantalla VDC de 80 × 25. Menú superior y barra de estado inferior pertenecen al CMDP activo o al desktop. La hamburguesa siempre pertenece al kernel. La barra inferior es informativa, sin botones de sesiones. Área de trabajo de 80 × 23. Ventana maximizada con interior de 78 × 21, igual a la superficie virtual. Desplazamiento integrado en los bordes.
+- Ventanas superpuestas libremente y contenidas en el escritorio, sin desplazamiento del propio desktop. Cerrar, minimizar, maximizar, restaurar, mover y redimensionar. Cada programa fija mínimos, máximos y permiso de redimensionamiento. Mostrar el contorno durante el arrastre. Al terminar, reconstruir las zonas afectadas y pedir al CMDP que redibuje incluso tras un movimiento.
+- Recortar el contenido a la vista y permitir desplazarse por el resto. COMPOSE mantiene el contenido fijo. EDIT y BASIC adaptan el contenido al tamaño visible. El modelo de eventos incluye entrada, menús, foco, cambio de tamaño, desplazamiento, redibujado, reanudación y cierre.
+- Al minimizar, ocultar la ventana y mantenerla en Sesiones o Ventanas. Un clic en el fondo activa el escritorio conservando las ventanas visibles. «Volver al escritorio» suspende la aplicación activa y oculta las ventanas. Al regresar, recuperar solo la última activa salvo selección explícita de otra sesión.
+- Control completo por teclado. Ratón opcional en puerto 1 o joystick en puerto 2, seleccionables desde el panel de control. Sin función para el clic derecho ni menús contextuales por ahora. Fondos de texto y temas configurables, sin iconos en el escritorio.
+
+### Menús, programas y archivos
+
+- La hamburguesa ofrece Acerca de, Calculadora, Notas, reproductor .mus, futuro chat de texto, Puzzle, Calendario, intérprete, Panel de control, Sesiones y Volver al escritorio. Los accesorios pequeños de banco 0 permanecen visibles encima al perder el foco y no requieren swap. Portapapeles global de texto obligatorio.
+- Calendario, SHELL, Panel de control y administrador de archivos son CMDP de banco 1. El panel guarda las preferencias en un archivo que el desktop lee al arrancar. Todos los CMDP admiten múltiples instancias. Solo el lanzamiento desde la hamburguesa reutiliza una instancia si existe. Sesiones permite elegir una instancia concreta. La preferencia entre varias al usar un acceso directo sigue abierta.
+- Lanzar desde el escritorio mediante menús. Al cambiar de unidad activa, examinar los CMDP del medio y reconstruir Aplicaciones sin catálogo persistente. Considerar el reemplazo de disquetes IEC en la misma unidad. Asociaciones fijas de destino: .TXT → EDIT, .BAS → BASIC, .MUS → reproducción musical, .CMD → cargador. Sin papelera, la eliminación es definitiva.
+- Usar nombres Commodore de hasta 16 bytes PETSCII, con espacios y caracteres especiales válidos para el dispositivo. Delimitar con comillas los nombres con espacios en comandos. Las comillas son sintaxis y no forman parte del nombre. Conservar el byte $5F (flecha izquierda). Distinguir nombres literales de patrones y órdenes de disco.
+- Juegos CMDP de banco 1 en pantalla completa con acceso directo al hardware y caracteres redefinibles. Sin respaldo visual, suspensión ni swap. Suspender la música al entrar. Exigir una salida mediante ABI que devuelva el control al desktop y restaure las fuentes originales y el entorno. Corregir o excluir los juegos incompatibles.
 
 ## 4. Arquitectura de memoria — decisiones aprobadas
 
@@ -36,15 +50,11 @@ Barra de menús superior, ventanas superpuestas, iconos de varias celdas, cuadro
 
 No habilitar aplicaciones externas en banco 0. No asumir que los 64 KiB físicos de cada banco están íntegramente disponibles: ROM, I/O, áreas comunes, pila, página cero y reservas del sistema condicionan el mapa efectivo.
 
-Verificar las configuraciones MMU reales, trampolines de llamadas entre bancos, ABI, preservación de registros y contexto, interrupciones, acceso al KERNAL y transferencia de datos. El mapa definitivo, direcciones, tamaños y formato ejecutable están pendientes de validación contra el código. No inventar direcciones ni asumir que el mapa de CMD-OS sigue siendo válido.
+Verificar las configuraciones MMU reales, trampolines de llamadas entre bancos, ABI, preservación de registros y contexto, interrupciones, acceso al KERNAL y transferencia de datos. Validar el mapa efectivo y conservar el formato CMDP vigente mientras no se apruebe otra decisión. No inventar direcciones ni asumir que el mapa de CMD-OS sigue siendo válido.
 
-## 5. Modelo de ejecución y servicios residentes
+## 5. Servicios y ABI
 
-No se ha aprobado multitarea general preventiva. La separación de bancos permite estudiar accesorios residentes y servicios de fondo sin convertir DESK-OS en un sistema multitarea de propósito general. Priorizar una aplicación externa activa y servicios acotados; el mecanismo exacto de ejecución/suspensión queda por definir.
-
-Propuesta técnica: ciclo de eventos del escritorio, servicios cooperativos de corta duración y reproducción musical periódica mediante IRQ si resulta viable. Separar el motor de música de su interfaz; cerrar la ventana no debería necesariamente detener la música. Para chat, considerar recepción en buffers y notificaciones, con protocolo y hardware todavía sin definir. No asumir que los servicios pueden seguir ejecutándose durante cualquier aplicación externa: depende de la MMU, IRQ, acceso a recursos y cooperación de la aplicación.
-
-Evaluar acceso exclusivo de juegos al SID, VDC y joystick, con restauración del estado al regresar al escritorio. No introducir scheduler general, temporizadores públicos, swap o multitarea preventiva sin aprobación. Un portapapeles de texto a nivel de sistema es una posibilidad; para datos no textuales se ha considerado en CMD-OS un archivo temporal IEC o M:, pero no está aprobado como requisito de DESK-OS.
+El protocolo de escritorio amplía la ABI 1 mediante capacidades. Consultar src/kernel/desktop-abi.h y doc/lineamientos-desk-os-es.md. No confundir operaciones reservadas con servicios implementados. El prototipo todavía arranca en SHELL de banco 0. No introducir planificador preventivo ni temporizadores públicos. Estudiar servicios cooperativos breves y música periódica por IRQ tras validar MMU, contexto y recursos. El protocolo y hardware del futuro chat quedan abiertos.
 
 ## 6. VDC y representación visual
 
@@ -70,7 +80,7 @@ Técnicas candidatas: objetos de varias celdas, tiles reutilizables, animación 
 
 Objetivo: reproducción de archivos Commodore .mus (investigar formato y motor compatible, no confundir con MOD ni asumir que todos los SID son .mus). Interfaz conceptual con selección de canciones, reproducción, pausa, parada, anterior/siguiente, volumen y lista de reproducción. Música de fondo como objetivo del producto.
 
-Pendiente: motor, cadencia IRQ, PAL/NTSC, presupuesto CPU/RAM, almacenamiento de canciones, carga durante reproducción, arbitraje SID y comportamiento con aplicaciones externas. Indicadores de progreso, duración, artista y visualización de actividad de voces dependen de información y capacidades reales; no implementar un ecualizador ficticio como medición real.
+Reutilizar y evaluar el motor existente de PLAY y COMPOSE. Pendiente: integración residente, cadencia IRQ, PAL/NTSC, presupuesto CPU/RAM, almacenamiento de canciones, carga durante reproducción, arbitraje SID y comportamiento con aplicaciones externas. Indicadores de progreso, duración, artista y visualización de actividad de voces dependen de información y capacidades reales; no implementar un ecualizador ficticio como medición real.
 
 ## 9. Prototipos visuales discutidos
 
@@ -83,7 +93,7 @@ Se generaron bocetos de escritorio con panel de fondos y temas, patrones de punt
 - Priorizar reutilización razonada, código compacto y mediciones de tamaño/rendimiento. Utilizar ensamblador donde aporte una ventaja demostrable o sea necesario para hardware/MMU/IRQ.
 - No desactivar el KERNAL como solución genérica. Cualquier cambio de mapeo ROM/RAM debe preservar los servicios requeridos.
 - Validar compilación, mapa del linker, consumo de memoria y comportamiento en emulador C128 y, cuando sea posible, hardware real. Diferenciar pruebas realizadas de pruebas pendientes.
-- No imponer expansiones de hardware, protocolos de red, formatos de ejecutable, ABI ni compatibilidad binaria no acordados.
+- No imponer otras expansiones de hardware, protocolos de red, formatos de ejecutable, ABI ni compatibilidad binaria no acordados.
 - Consultar al propietario ante decisiones de arquitectura no resueltas. Documentar decisiones nuevas y actualizar este archivo cuando sean aprobadas.
 
 ## 11. Próximos pasos sugeridos (no constituyen un plan aprobado)
@@ -95,4 +105,4 @@ Se generaron bocetos de escritorio con panel de fondos y temas, patrones de punt
 5. Implementar accesorios y estudiar motor .mus, servicios residentes y acceso exclusivo de aplicaciones.
 6. Probar aplicaciones externas y juegos tile mode, restauración del escritorio y rendimiento.
 
-No se han inspeccionado los archivos del repositorio actual al preparar este documento. Ninguna funcionalidad aquí descrita debe darse por implementada únicamente por aparecer en este archivo.
+Contrastar siempre los objetivos con el código actual y las pruebas disponibles.

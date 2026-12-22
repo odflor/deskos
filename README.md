@@ -8,7 +8,7 @@
 
 Desktop Operating System is a DOS-style working environment for the Commodore 128 in native mode. It boots from a D71 disk image on a 1571 at IEC device 8, uses the 80-column VDC display, and runs the CPU at 2 MHz. At startup, it reports installed video memory and the detected REU or GeoRAM-compatible expansion.
 
-Desktop Operating System includes a command shell with batch files, a SEQ text editor, a BASIC editor and p-code compiler, the COMPOSE SID tracker, and the PLAY music player. BASIC, BASRUN, COMPOSE and PLAY run in Bank 1. `RUN128` and `RUN64` launch native programs outside DESK-OS. With a supported REU or GeoRAM-compatible expansion of at least 128 KiB, `M:` provides Expanded Memory storage and lets you suspend and resume Bank 1 applications.
+Desktop Operating System includes a command shell with batch files, a SEQ text editor, a BASIC editor and p-code compiler, the COMPOSE SID tracker, and the PLAY music player. BASIC, BASRUN, COMPOSE and PLAY run in Bank 1. `RUN128` and `RUN64` launch native programs outside DESK-OS. Boot requires a REU or GeoRAM-compatible expansion of at least 512 KiB. `M:` provides Expanded Memory storage and lets you suspend and resume Bank 1 applications.
 
 ## 2. User guide
 
@@ -53,7 +53,7 @@ Store a batch file as SEQ with a `.bat` extension and run it by name or with `RU
 
 ### Using M: and switching sessions
 
-`M:` allocates 512-byte blocks for files and sessions. A 128 KiB REU provides 126.5 KiB of usable space, while a 16 MiB REU provides 16,312 KiB. Each file can hold up to 65,535 bytes. `DIR` shows each file's size along with allocated and free space. Run `FORMAT M:` to initialize a volume that uses the previous format.
+`M:` allocates 512-byte blocks for files and sessions. A 16 MiB REU provides 16,312 KiB. Each file can hold up to 65,535 bytes. `DIR` shows each file's size along with allocated and free space. Run `FORMAT M:` to initialize a volume that uses the previous format.
 
 When the last 16 KiB of a mounted `M:` are free, DESK-OS uses them to cache the shell. Returning from a Bank 0 program then reloads the shell from expanded memory. The cache reduces the capacity reported by `DIR` while active. DESK-OS can still reload from drive A: when the cache is unavailable.
 
@@ -91,11 +91,12 @@ The VICE launchers mount the music disk on device 9 and enable a second SID at $
 
 | Expansion | Launcher |
 | --- | --- |
-| None | `run-vice` |
+| REU, 16 MiB by default | `run-vice` |
+| No expansion (test the boot warning) | `run-vice -Expansion none` |
 | REU, 16 MiB by default | `run-vice-reu` |
 | GeoRAM, 4 MiB by default | `run-vice-georam` |
 
-Use `-ReuSize` or `-GeoRamSize` to select capacity in KiB. The GeoRAM launcher accepts 512, 1024, 2048 and 4096 KiB. Use 512, 1024 or 2048 KiB to match a physical NeoRAM Remix. At boot, a temporary probe tests REU DMA first, then GeoRAM. The OS loads neither driver when no supported cartridge responds.
+Use `-ReuSize` or `-GeoRamSize` to select capacity in KiB. The GeoRAM launcher accepts 512, 1024, 2048 and 4096 KiB. Use 512, 1024 or 2048 KiB to match a physical NeoRAM Remix. At boot, a temporary probe tests REU DMA first, then GeoRAM. If neither device supplies at least 512 KiB, boot stops at the memory requirement notice. Use `run-vice -ReuSize 256` to test an undersized REU.
 
 The six launchers were tested in VICE. With either expansion active, `FORMAT M:`, a file copy to and from `M:`, and `CHKDSK M:` were verified. The NeoRAM Remix cartridge still needs a physical C128 test.
 
@@ -107,6 +108,6 @@ The build recreates its target images. Keep working files on a separate disk or 
 
 Desktop Operating System makes the Commodore 128 a comfortable machine for working with files, writing text, and trying your own applications. The shell keeps common tasks within reach, and the kernel implements shared operations such as opening a file or displaying a menu.
 
-The available RAM, IEC drives, and the VDC shape the design. A REU makes features such as resuming an unsaved document possible, while the shell remains usable on a C128 without an expansion. If you want to understand a routine or try a different approach, start with the examples and follow their code to the services they use.
+The available RAM, IEC drives, and the VDC shape the design. Expanded memory holds suspended applications and their unsaved work. If you want to understand a routine or try a different approach, start with the examples and follow their code to the services they use.
 
 This project was developed with assistance from Codex.

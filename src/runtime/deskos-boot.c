@@ -148,6 +148,7 @@ static void load_expansion(void)
     };
     unsigned int detected;
 
+retry:
     if (!load_image("ramprobe", DESKOS_SHELL_START, EXPANDED_PROBE_SIZE,
                     probe_header, sizeof(probe_header))) goto failed;
     detected = ((unsigned int (*)(void))DESKOS_SHELL_START)();
@@ -159,12 +160,21 @@ static void load_expansion(void)
     } else if (expansion_hardware == KRNL_EXPANDED_GEO) {
         if (load_image("geo.drv", EXPANDED_DRIVER_ADDRESS, GEO_DRIVER_SIZE,
                        header, sizeof(header))) return;
-    } else return;
+    } else {
+        volatile unsigned int delay;
+        textcolor(COLOR_WHITE);
+        cputsxy(14, 18, TXT_REU_REQUIRED);
+        for (;;) {
+            boot_tick();
+            for (delay = 4000; delay; --delay) {}
+        }
+    }
 
 failed:
     cputsxy(8, 23, TXT_EXPANSION_LOAD_ERROR);
     cgetc();
-    expansion_banks = expansion_hardware = 0;
+    splash();
+    goto retry;
 }
 
 void main(void)

@@ -69,6 +69,50 @@ void krnl_service_dispatch(void)
 
     KRNL_REQUEST.result = 0;
     switch (KRNL_REQUEST.operation) {
+        case KRNL_DESKTOP_QUERY:
+            KRNL_REQUEST.x = KRNL_VIEW_WIDTH;
+            KRNL_REQUEST.y = KRNL_VIEW_HEIGHT;
+            KRNL_REQUEST.style = KRNL_DESKTOP_REVISION;
+            KRNL_REQUEST.count = KRNL_CAP_VIEW | KRNL_CAP_STATUS |
+                                 KRNL_CAP_KEY_EVENT | KRNL_CAP_CLIP;
+            KRNL_REQUEST.result = 1;
+            break;
+        case KRNL_EVENT_POLL:
+            KRNL_REQUEST.count = 0;
+            KRNL_REQUEST.y = 0;
+            KRNL_REQUEST.x = cbm_k_getin();
+            KRNL_REQUEST.style = KRNL_REQUEST.x ? KRNL_EVENT_KEY : KRNL_EVENT_NONE;
+            KRNL_REQUEST.result = 1;
+            break;
+        case KRNL_VIEW_DRAW:
+        case KRNL_STATUS_DRAW:
+            /* Transitional maximized viewport. Keep legacy console calls intact. */
+            if (KRNL_REQUEST.count > KRNL_BUFFER_SIZE) break;
+            if (KRNL_REQUEST.operation == KRNL_VIEW_DRAW) {
+                if (KRNL_REQUEST.x >= KRNL_VIEW_WIDTH || KRNL_REQUEST.y >= KRNL_VIEW_HEIGHT) break;
+                i = KRNL_VIEW_WIDTH - KRNL_REQUEST.x;
+            } else {
+                if (KRNL_REQUEST.x >= KRNL_TUI_WIDTH) break;
+                i = KRNL_TUI_WIDTH - KRNL_REQUEST.x;
+            }
+            if (KRNL_REQUEST.count > i) KRNL_REQUEST.count = i;
+            /* conio interprets CR/LF and a few other bytes as cursor commands. */
+            for (i = 0; i < KRNL_REQUEST.count; ++i) {
+                if ((KRNL_REQUEST.data[i] & 0x7f) < 0x20) return;
+            }
+            if (KRNL_REQUEST.count) {
+                i = KRNL_REQUEST.operation == KRNL_VIEW_DRAW;
+                krnl_tui_text_span(KRNL_REQUEST.x + i, i ? KRNL_REQUEST.y + 2 : KRNL_STATUS_ROW,
+                                   KRNL_REQUEST.count, KRNL_REQUEST.style, KRNL_REQUEST.data);
+            }
+            KRNL_REQUEST.result = 1;
+            break;
+        case KRNL_WINDOW_INFO:
+        case KRNL_WINDOW_SET:
+        case KRNL_MENU_SET:
+        case KRNL_GAME_ENTER:
+        case KRNL_GAME_LEAVE:
+            break; /* Reserved until the respective capability is advertised. */
         case KRNL_AUX_READ:
         case KRNL_AUX_WRITE:
         case KRNL_CLIP_READ:

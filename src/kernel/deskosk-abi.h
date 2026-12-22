@@ -9,6 +9,7 @@
 #define KRNL_TUI_POPUP COLOR_YELLOW
 #define KRNL_TUI_WIDTH 80
 #define KRNL_ABI_VERSION 1
+#include "desktop-abi.h"
 #define KRNL_BUFFER_SIZE 128
 
 /* CONSOLE_WRITE: count bytes from data, style nonzero for raw PETSCII.

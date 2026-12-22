@@ -1,5 +1,39 @@
 # Lineamientos de DESK-OS
 
+## Arquitectura aprobada del escritorio
+
+Estas decisiones prevalecen sobre el prototipo 0.5 y los planes históricos. El código sigue en transición. La referencia visual combina FoxPro para DOS, GEOS 128, Macintosh clásico y Norton Desktop, con prioridad para la interacción de FoxPro.
+
+### Ejecución y memoria
+
+- Kernel y desktop forman un solo programa residente en banco 0. También residen allí los accesorios pequeños. Banco 1 admite un único CMDP en ejecución. Sin multitarea preventiva. Los CMDP ordinarios cooperan mediante eventos y usan la ABI para la entrada, la salida y el acceso al hardware. El cumplimiento depende también del programa.
+- Se requiere una REU o GeoRAM de al menos 512 KiB (524.288 bytes). Sin expansión compatible, mostrar un aviso permanente con el requisito y variación de colores y detener el arranque. Conservar M: para archivos y swap.
+- Cada instancia conserva contexto, memoria declarada, geometría, desplazamiento y respaldo visual independiente en la expansión. Una superficie completa de 78 × 21 con atributos ocupa 3.276 bytes. Reconstruir las zonas expuestas de ventanas inactivas desde su respaldo.
+- Al cambiar entre CMDP mediante puntero, Alt+Tab o selección de sesión, guardar el actual y cargar el destino. Informar del progreso en la barra de estado. Prohibir el intercambio con archivos abiertos en IEC o M:. Si falta espacio, cancelar, avisar y conservar la sesión activa. Al reiniciar, ofrecer las sesiones compatibles solo en el submenú Sesiones de la hamburguesa para recuperación manual.
+- SHELL es un CMDP. Al lanzar otro programa, suspender SHELL, abrir una ventana nueva y volver al intérprete cuando termine el programa. Al cerrar la última aplicación, permanecer en el desktop.
+
+### Ventanas e interacción
+
+- Pantalla VDC de 80 × 25. Menú superior y barra de estado inferior pertenecen al CMDP activo o al desktop. La hamburguesa siempre pertenece al kernel. La barra inferior es informativa, sin botones de sesiones. Área de trabajo de 80 × 23. Ventana maximizada con interior de 78 × 21, igual a la superficie virtual. Desplazamiento integrado en los bordes.
+- Ventanas superpuestas libremente y contenidas en el escritorio, sin desplazamiento del propio desktop. Cerrar, minimizar, maximizar, restaurar, mover y redimensionar. Cada programa fija mínimos, máximos y permiso de redimensionamiento. Mostrar el contorno durante el arrastre. Al terminar, reconstruir las zonas afectadas y pedir al CMDP que redibuje incluso tras un movimiento.
+- Recortar el contenido a la vista y permitir desplazarse por el resto. COMPOSE mantiene el contenido fijo. EDIT y BASIC adaptan el contenido al tamaño visible. El modelo de eventos incluye entrada, menús, foco, cambio de tamaño, desplazamiento, redibujado, reanudación y cierre.
+- Al minimizar, ocultar la ventana y mantenerla en Sesiones o Ventanas. Un clic en el fondo activa el escritorio conservando las ventanas visibles. «Volver al escritorio» suspende la aplicación activa y oculta las ventanas. Al regresar, recuperar solo la última activa salvo selección explícita de otra sesión.
+- Control completo por teclado. Ratón opcional en puerto 1 o joystick en puerto 2, seleccionables desde el panel de control. Sin función para el clic derecho ni menús contextuales por ahora. Fondos de texto y temas configurables, sin iconos en el escritorio.
+
+### Menús, programas y archivos
+
+- La hamburguesa ofrece Acerca de, Calculadora, Notas, reproductor .mus, futuro chat de texto, Puzzle, Calendario, intérprete, Panel de control, Sesiones y Volver al escritorio. Los accesorios pequeños de banco 0 permanecen visibles encima al perder el foco y no requieren swap. Portapapeles global de texto obligatorio.
+- Calendario, SHELL, Panel de control y administrador de archivos son CMDP de banco 1. El panel guarda las preferencias en un archivo que el desktop lee al arrancar. Todos los CMDP admiten múltiples instancias. Solo el lanzamiento desde la hamburguesa reutiliza una instancia si existe. Sesiones permite elegir una instancia concreta. La preferencia entre varias al usar un acceso directo sigue abierta.
+- Lanzar desde el escritorio mediante menús. Al cambiar de unidad activa, examinar los CMDP del medio y reconstruir Aplicaciones sin catálogo persistente. Considerar el reemplazo de disquetes IEC en la misma unidad. Asociaciones fijas de destino: .TXT → EDIT, .BAS → BASIC, .MUS → reproducción musical, .CMD → cargador. Sin papelera, la eliminación es definitiva.
+- Usar nombres Commodore de hasta 16 bytes PETSCII, con espacios y caracteres especiales válidos para el dispositivo. Delimitar con comillas los nombres con espacios en comandos. Las comillas son sintaxis y no forman parte del nombre. Conservar el byte $5F (flecha izquierda). Distinguir nombres literales de patrones y órdenes de disco.
+- Juegos CMDP de banco 1 en pantalla completa con acceso directo al hardware y caracteres redefinibles. Sin respaldo visual, suspensión ni swap. Suspender la música al entrar. Exigir una salida mediante ABI que devuelva el control al desktop y restaure las fuentes originales y el entorno. Corregir o excluir los juegos incompatibles.
+
+### Transición de la ABI
+
+El protocolo de escritorio revisión 1 amplía la ABI 1 por el mismo puente y buzón. Ver [contrato C](../src/kernel/desktop-abi.h). Consultar KRNL_DESKTOP_QUERY antes de usar una función. Actualmente hay vista maximizada con recorte, barra de estado, consulta de teclado y portapapeles PETSCII de 512 bytes. Ventanas dinámicas, menús, puntero y modo exclusivo de juego siguen pendientes. El prototipo aún arranca en SHELL de banco 0 y conserva la consola heredada.
+
+## Referencia histórica del prototipo 0.5
+
 [English guidelines](lineamientos-desk-os.md) · [README de trabajo](../README.md)
 
 Documento de continuidad del proyecto. Integra los lineamientos del repositorio con las decisiones de diseño de las conversaciones de trabajo. El intérprete se identifica como **DESK-OS 0.5**. Las secciones de arquitectura describen el diseño acordado y los contratos del prototipo se documentan con el código como referencia. El orden de evolución al final es una propuesta.

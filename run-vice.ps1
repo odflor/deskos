@@ -5,7 +5,7 @@ param(
     [ValidateSet(512, 1024, 2048, 4096)]
     [int] $GeoRamSize = 4096,
     [ValidateSet('none', 'reu', 'georam')]
-    [string] $Expansion = 'none',
+    [string] $Expansion = 'reu',
     [string[]] $ViceArguments = @()
 )
 

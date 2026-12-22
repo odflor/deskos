@@ -1,5 +1,39 @@
 # DESK-OS Developer Guidelines
 
+## Approved desktop architecture
+
+These decisions take precedence over the 0.5 prototype and historical plans below. Implementation is in transition. FoxPro for DOS is the primary interaction reference, alongside GEOS 128, classic Macintosh and Norton Desktop.
+
+### Execution and storage
+
+- Kernel and desktop share one resident Bank 0 program with small accessories. Only one Bank 1 CMDP runs at a time. Ordinary applications cooperate through events and access hardware and I/O through the ABI. This is a programming contract. No preemptive multitasking.
+- A REU or GeoRAM with at least 512 KiB (524,288 bytes) is mandatory. Without suitable memory, stop at a permanent color-changing requirements notice. Keep M: for files and swap.
+- Save each instance's execution context, declared memory, geometry, scroll offset and visual backing in expanded memory. A full 78 × 21 character and attribute copy takes 3,276 bytes. Repaint exposed inactive areas from that copy.
+- Selecting another CMDP by pointer, Alt+Tab or session swaps the current application out and restores the target. Report progress in the status line. Block switching with open IEC or M: files. Cancel and notify on insufficient space, preserving the active instance. After reboot offer compatible saved sessions only in the hamburger Sessions submenu for manual recovery.
+- SHELL becomes a CMDP. Suspend it when launching a child in a new window and return to it when the child exits. Closing the last application leaves the desktop active.
+
+### Windows and input
+
+- On the 80 × 25 VDC screen the active CMDP or desktop owns both the top menu and bottom status line. The kernel always owns the hamburger. Status is informational only, without task buttons. The 80 × 23 workspace fits a maximized 78 × 21 client area matching the virtual surface. Embed scrollbars in the borders.
+- Allow overlapping windows inside the workspace. The desktop never scrolls. Support close, minimize, maximize, restore, move and resize. Applications set size limits and resize permission. Show outlines while dragging, then repair affected regions and request a redraw even after a move.
+- Clip and scroll fixed content such as COMPOSE. EDIT and BASIC adapt to the viewport. Events cover input, menus, focus, resizing, scrolling, repaint, resume and close.
+- Minimized windows disappear but remain listed in Sessions or Windows. Clicking the background focuses the desktop with windows visible. Return to desktop suspends the active program and hides windows. Restore only the last active one unless a specific session is selected.
+- All functions work by keyboard. Optionally select mouse on port 1 or joystick on port 2 in Control Panel. No right-click action or context menus for now. Configurable text backgrounds and themes with an icon-free desktop.
+
+### Menus, applications and files
+
+- The hamburger contains About, Calculator, Notes, .mus player, future text chat, Puzzle, Calendar, Shell, Control Panel, Sessions and Return to desktop. Small Bank 0 accessories stay on top when unfocused without swapping. Provide a global text clipboard.
+- Calendar, Shell, Control Panel and file manager are Bank 1 CMDPs. Control Panel saves preferences to a file read at startup. All CMDPs allow multiple instances. Only hamburger shortcuts reuse an existing instance. Sessions selects a specific instance. Shortcut selection among multiple matches remains open.
+- Desktop launching is menu based. Scan the active drive for CMDPs on drive change and rebuild Applications without a persistent registry. Account for media replacement on the same IEC device. Fixed associations are .TXT → EDIT, .BAS → BASIC, .MUS → music playback and .CMD → loader. Deletion is permanent, without trash.
+- Accept Commodore filenames up to 16 PETSCII bytes including spaces and device-valid special characters. Quote names containing spaces in commands and strip syntax quotes. Preserve $5F (left arrow). Distinguish literals from patterns and disk commands.
+- Bank 1 games use full screen, direct hardware access and custom glyphs. No window snapshot, suspension or swap. Pause music on entry. Require ABI return to the desktop with original fonts and environment restored. Fix or exclude noncompliant games.
+
+### ABI transition
+
+Desktop protocol revision 1 extends ABI 1 over the existing gateway and mailbox. See the [C contract](../src/kernel/desktop-abi.h). Check KRNL_DESKTOP_QUERY before use. Available today are clipped maximized output, status spans, keyboard polling and the existing 512-byte PETSCII clipboard. Dynamic windows, menus, pointer and exclusive game mode remain pending. The prototype still boots into the Bank 0 shell and retains legacy console calls.
+
+## Historical 0.5 prototype reference
+
 [Lineamientos en español](lineamientos-desk-os-es.md) · [English README](../README.md)
 
 This document records the project's decisions, current interfaces, and proposed next steps. The shell identifies itself as **DESK-OS 0.5**. Use the source code as the reference for the current implementation.
