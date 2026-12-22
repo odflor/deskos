@@ -250,6 +250,7 @@ void krnl_disk_dispatch(void)
             KRNL_REQUEST.style = expanded_hardware;
             break;
         case KRNL_EXPANDED_RAW:
+            if (KRNL_REQUEST.style == 0x90) sessions_dirty = 1;
             if (mounted && KRNL_REQUEST.count <= KRNL_BUFFER_SIZE &&
                 (KRNL_REQUEST.style == 0x90 || KRNL_REQUEST.style == 0x91))
                 KRNL_REQUEST.result = krnl_expanded_transfer(

@@ -114,7 +114,7 @@ void mus_print(const char* text)
     memcpy(KRNL_REQUEST.data, text, count);
     KRNL_REQUEST.count = count;
     KRNL_REQUEST.style = 0;
-    mus_call(KRNL_CONSOLE_WRITE);
+    mus_call(KRNL_FRAME_WRITE);
 }
 
 unsigned char mus_sound_mode(const char* name)
@@ -243,14 +243,14 @@ unsigned char mus_audio_start(unsigned char mode, unsigned char tracks)
     lyric_y = KRNL_REQUEST.y - 1;
     meter_y = lyric_y - tracks;
     meter_spacing = 1;
-    meter_x = 8;
+    meter_x = 10;
 #else
     memset(mute_mask, 255, sizeof(mute_mask));
     memset(voice_control, 0, sizeof(voice_control));
-    krnl_tui_clear();
-    mus_draw(0, 0, 79, KRNL_TUI_ACCENT | 0x80, TXT_MUS_PLAY_TITLE);
+    KRNL_REQUEST.x = KRNL_FRAME_PLAY;
+    mus_call(KRNL_FRAME_DRAW);
     mus_draw(8, 3, 20, KRNL_TUI_TEXT, mus_sound_name(mode));
-    mus_draw(0, 22, 79, KRNL_TUI_TEXT, TXT_MUS_PREVIEW_KEYS);
+    mus_draw(0, KRNL_STATUS_ROW, 79, KRNL_TUI_ACCENT | 128, TXT_MUS_PREVIEW_STATUS);
     meter_y = 6;
     meter_spacing = 2;
     meter_x = 18;

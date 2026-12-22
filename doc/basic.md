@@ -4,7 +4,7 @@
 
 1. Type `basic circuit.bas` on the system disk, or type `basic` and use **F1** to open a source file. In the file dialog, **F2** cycles available drives. **Enter** with an empty filename opens the file list. **Esc** cancels.
 2. Edit the source. Press **F3** to save it as a `.bas` SEQ file. To compile changes in the editor, choose **F7 → Run → Compile** or press **Ctrl+B**. The compiler uses the current buffer and writes a `.prg` next to the named source. Save separately to keep source changes.
-3. Choose **F7 → File → Exit**. Type `basrun circuit.prg`. You can prefix the program filename with a drive, as in `basrun b:circuit.prg`. **Esc** stops a running program. At the end, press **Enter** or **Esc** to return to DESK-OS.
+3. Close BASIC with **[X]** or **Ctrl+W**. Type `basrun circuit.prg`. You can prefix the program filename with a drive, as in `basrun b:circuit.prg`. **Esc** stops a running program. At the end, press **Enter** or **Esc** to return to DESK-OS.
 
 BASIC displays the source name while compiling and then the PRG name while writing it. A dialog confirms the generated file or reports a compile or write error. Dismissing a compile error moves the cursor to the start of the affected line. If the document has no name yet, save it with **F3** before compiling.
 
@@ -30,7 +30,7 @@ Use one statement per line with strictly increasing numeric labels from 1 throug
 | `IF A>4 THEN 100`, `GOTO 100` | Branch to an existing line label. |
 | `GOSUB 100`, `RETURN` | Call and return from a subroutine, up to 32 nested calls. |
 | `PRINT "Score ";A` | Print text and numbers, then move to column 0 of the next row. A final semicolon keeps the cursor on the same line. |
-| `CLS`, `LOCATE 4,10` | Clear the screen or position the cursor at row 4, column 10. Coordinates start at 1. |
+| `CLS`, `LOCATE 4,10` | Clear the program window or move to row 4, column 10. Rows run from 1 to 21 and columns from 1 to 78. |
 | `K=KEY()`, `R=RND(10)`, `WAIT 5` | Consume a pending PETSCII key or get 0, generate a number from 0 through 9, or wait five video frames. |
 | `REM comment`, `END` | Add a comment or end execution. An apostrophe also starts a comment. |
 

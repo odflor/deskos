@@ -5,9 +5,6 @@
 #include "deskosk-internal.h"
 #include "deskosk-context.h"
 
-void __fastcall__ krnl_aux_fetch(unsigned int address);
-void __fastcall__ krnl_aux_store(unsigned int address);
-
 static unsigned int clipboard_length;
 
 static void memory_service(void)
@@ -68,14 +65,23 @@ void krnl_service_dispatch(void)
     unsigned char i;
 
     KRNL_REQUEST.result = 0;
+    /* Utilities write through the shared shell surface, never a new frame. */
+    if (utility_active && (KRNL_REQUEST.operation == KRNL_CONSOLE_CLEAR ||
+        KRNL_REQUEST.operation == KRNL_CONSOLE_DRAW || KRNL_REQUEST.operation == KRNL_FRAME_DRAW ||
+        KRNL_REQUEST.operation == KRNL_WINDOW_SET || KRNL_REQUEST.operation == KRNL_BAR_MENU ||
+        KRNL_REQUEST.operation == KRNL_STATUS_DRAW || KRNL_REQUEST.operation == KRNL_SHELL_FRAME ||
+        KRNL_REQUEST.operation == KRNL_SHELL_ACTION)) return;
     switch (KRNL_REQUEST.operation) {
         case KRNL_DESKTOP_QUERY:
             KRNL_REQUEST.x = KRNL_VIEW_WIDTH;
             KRNL_REQUEST.y = KRNL_VIEW_HEIGHT;
             KRNL_REQUEST.style = KRNL_DESKTOP_REVISION;
             KRNL_REQUEST.count = KRNL_CAP_VIEW | KRNL_CAP_STATUS |
-                                 KRNL_CAP_KEY_EVENT | KRNL_CAP_CLIP;
+                                 KRNL_CAP_KEY_EVENT | KRNL_CAP_CLIP | KRNL_CAP_WINDOWS;
             KRNL_REQUEST.result = 1;
+            break;
+        case KRNL_INPUT_MODE:
+            if (!utility_active) krnl_input_mode();
             break;
         case KRNL_EVENT_POLL:
             KRNL_REQUEST.count = 0;
@@ -84,31 +90,20 @@ void krnl_service_dispatch(void)
             KRNL_REQUEST.style = KRNL_REQUEST.x ? KRNL_EVENT_KEY : KRNL_EVENT_NONE;
             KRNL_REQUEST.result = 1;
             break;
-        case KRNL_VIEW_DRAW:
+        case KRNL_VIEW_DRAW: krnl_window_span(); break;
+        case KRNL_WINDOW_INFO: krnl_window_info(); break;
+        case KRNL_WINDOW_SET: krnl_window_set(); break;
+        case KRNL_VIEW_FOCUS: krnl_window_focus(); break;
         case KRNL_STATUS_DRAW:
-            /* Transitional maximized viewport. Keep legacy console calls intact. */
-            if (KRNL_REQUEST.count > KRNL_BUFFER_SIZE) break;
-            if (KRNL_REQUEST.operation == KRNL_VIEW_DRAW) {
-                if (KRNL_REQUEST.x >= KRNL_VIEW_WIDTH || KRNL_REQUEST.y >= KRNL_VIEW_HEIGHT) break;
-                i = KRNL_VIEW_WIDTH - KRNL_REQUEST.x;
-            } else {
-                if (KRNL_REQUEST.x >= KRNL_TUI_WIDTH) break;
-                i = KRNL_TUI_WIDTH - KRNL_REQUEST.x;
-            }
+            if (KRNL_REQUEST.x >= KRNL_TUI_WIDTH || KRNL_REQUEST.count > KRNL_BUFFER_SIZE) break;
+            i = KRNL_TUI_WIDTH - KRNL_REQUEST.x;
             if (KRNL_REQUEST.count > i) KRNL_REQUEST.count = i;
-            /* conio interprets CR/LF and a few other bytes as cursor commands. */
-            for (i = 0; i < KRNL_REQUEST.count; ++i) {
-                if ((KRNL_REQUEST.data[i] & 0x7f) < 0x20) return;
-            }
-            if (KRNL_REQUEST.count) {
-                i = KRNL_REQUEST.operation == KRNL_VIEW_DRAW;
-                krnl_tui_text_span(KRNL_REQUEST.x + i, i ? KRNL_REQUEST.y + 2 : KRNL_STATUS_ROW,
-                                   KRNL_REQUEST.count, KRNL_REQUEST.style, KRNL_REQUEST.data);
-            }
+            for (i = 0; i < KRNL_REQUEST.count; ++i)
+                if ((KRNL_REQUEST.data[i] & 127) < 32) return;
+            krnl_tui_text_span(KRNL_REQUEST.x, KRNL_STATUS_ROW, KRNL_REQUEST.count,
+                               KRNL_REQUEST.style, KRNL_REQUEST.data);
             KRNL_REQUEST.result = 1;
             break;
-        case KRNL_WINDOW_INFO:
-        case KRNL_WINDOW_SET:
         case KRNL_MENU_SET:
         case KRNL_GAME_ENTER:
         case KRNL_GAME_LEAVE:
@@ -164,13 +159,49 @@ void krnl_service_dispatch(void)
         case KRNL_NATIVE_STAGE:
             native_stage();
             break;
+        case KRNL_FRAME_DRAW:
+            krnl_window_frame(KRNL_REQUEST.x);
+            break;
+        case KRNL_FRAME_WRITE:
+            krnl_frame_write();
+            break;
+        case KRNL_BAR_MENU:
+            if (KRNL_REQUEST.x == KRNL_BAR_SAVE) {
+                krnl_menu_save();
+                KRNL_REQUEST.result = pointer_group;
+                pointer_group = 0;
+            } else if (KRNL_REQUEST.x == KRNL_BAR_PICK) {
+                i = KRNL_REQUEST.count;
+                KRNL_REQUEST.count = 0;
+                KRNL_REQUEST.result = krnl_pick(KRNL_REQUEST.data[0], KRNL_REQUEST.style, i, KRNL_REQUEST.data + 1);
+                if (krnl_session_hotkey(KRNL_REQUEST.result)) {
+                    krnl_menu_restore();
+                    krnl_app_menu(1, 0);
+                    KRNL_REQUEST.result = 0;
+                    KRNL_REQUEST.count = KRNL_SESSION_RESUMED;
+                }
+            }
+            else if (KRNL_REQUEST.x == KRNL_BAR_RESTORE) krnl_menu_restore();
+            else if (KRNL_REQUEST.x == KRNL_BAR_BASIC) krnl_window_frame(KRNL_FRAME_BASIC);
+            else if (KRNL_REQUEST.x == KRNL_BAR_GUIDE) krnl_console_start("HELP");
+            else if (KRNL_REQUEST.x == KRNL_BAR_MEMORY) krnl_console_start("MEM");
+            else if (KRNL_REQUEST.x == KRNL_BAR_OPEN) krnl_app_menu(0, 0);
+            else if (KRNL_REQUEST.x <= KRNL_BAR_WINDOWS) KRNL_REQUEST.result = krnl_app_menu(KRNL_REQUEST.x, 1);
+            break;
         case KRNL_KEY_READ:
         case KRNL_KEY_POLL:
         case KRNL_SESSION_KEY:
+        case KRNL_VIEW_KEY:
+        case KRNL_WINDOW_KEY:
         case KRNL_KEY_CURSOR:
             KRNL_REQUEST.count = 0;
             if (KRNL_REQUEST.operation == KRNL_KEY_POLL) {
                 KRNL_REQUEST.result = cbm_k_getin();
+            } else if (krnl_window_enabled() &&
+                       (KRNL_REQUEST.operation == KRNL_VIEW_KEY ||
+                        KRNL_REQUEST.operation == KRNL_WINDOW_KEY ||
+                        KRNL_REQUEST.operation == KRNL_SESSION_KEY)) {
+                KRNL_REQUEST.result = krnl_window_key(KRNL_REQUEST.operation == KRNL_WINDOW_KEY);
             } else if (!shell_active) {
                 i = cursor(KRNL_REQUEST.operation == KRNL_KEY_CURSOR);
                 KRNL_REQUEST.result = cgetc();
@@ -178,8 +209,15 @@ void krnl_service_dispatch(void)
             } else {
                 KRNL_REQUEST.result = cgetc();
             }
-            if (!shell_active && krnl_session_hotkey(KRNL_REQUEST.result)) {
-                krnl_session_suspend();
+            if (utility_active) break;
+            if (KRNL_REQUEST.operation == KRNL_KEY_POLL && KRNL_REQUEST.result == CH_F7) {
+                krnl_app_menu(0, 0);
+                KRNL_REQUEST.result = 0;
+            } else if (!shell_active && (krnl_session_hotkey(KRNL_REQUEST.result) ||
+                (KRNL_REQUEST.result == 7 && (KRNL_REQUEST.operation == KRNL_VIEW_KEY ||
+                                              KRNL_REQUEST.operation == KRNL_WINDOW_KEY ||
+                                              KRNL_REQUEST.operation == KRNL_SESSION_KEY)))) {
+                krnl_app_menu(KRNL_REQUEST.result != 7, 0);
                 KRNL_REQUEST.count = KRNL_SESSION_RESUMED;
                 KRNL_REQUEST.result = 0;
             }

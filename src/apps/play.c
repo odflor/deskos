@@ -8,6 +8,8 @@ int main(void)
     char name[17], *args, *mode_name;
     unsigned char device, mode = 0, size, result;
 
+    KRNL_REQUEST.x = KRNL_FRAME_PLAY;
+    mus_call(KRNL_FRAME_DRAW);
     mus_call(KRNL_ARGS);
     device = KRNL_REQUEST.y;
     args = (char*)KRNL_REQUEST.data;

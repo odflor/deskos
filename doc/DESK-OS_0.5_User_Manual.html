@@ -126,7 +126,7 @@ DIR B:</pre><p><code>REN</code> changes the name on the same drive. Check that b
 <pre>A:EDIT notes</pre>
 <figure><img src="manual-0.5-en/08-edit-menu.png" alt="EDIT menu showing Mark, Copy, Cut and Paste in one group"><figcaption>F7 opens the menus. In Edit, Mark comes first in the group with Copy, Cut and Paste.</figcaption></figure>
 <figure><img src="manual-0.5-en/09-abrir.png" alt="Open file dialog in EDIT"><figcaption>F2 changes drives in the dialog. Press Enter with an empty filename to list SEQ files. Esc cancels.</figcaption></figure>
-<p><kbd>F1</kbd> opens, <kbd>F3</kbd> saves, and <kbd>F7</kbd> opens the File, Edit and Help menus. File → New clears the editor. When you open a file, Save suggests its current name.</p>
+<p><kbd>F1</kbd> opens, <kbd>F3</kbd> saves, and <kbd>F7</kbd> opens the File, Edit, Windows and Help menus. File → New clears the editor. When you open a file, Save suggests its current name.</p>
 <p><kbd>CLR/HOME</kbd> or <kbd>F2</kbd> goes to the start, <kbd>F4</kbd> goes to the end, and <kbd>Ctrl+U</kbd>/<kbd>Ctrl+D</kbd> change pages. To copy, set a mark with <kbd>F5</kbd>, move the cursor and press <kbd>Ctrl+C</kbd>. Paste with <kbd>Ctrl+V</kbd> or cut with <kbd>Ctrl+X</kbd>.</p>
 <footer><span>DESK-OS 0.5 · User Manual</span><strong>07</strong></footer>
 </section>
@@ -184,11 +184,11 @@ DIR</pre></div><div><h2>Protect your files</h2><p>Data retention depends on the 
 <section class="page" id="sessions">
 <header><span>DESK-OS · User Guide</span><span>Commodore 128</span></header>
 <h1>Suspend and resume sessions</h1>
-<p class="lede">A session lets you leave an app open, go back to the command line and resume where you left off.</p>
+<p class="lede">Open Windows with <kbd>Alt+Tab</kbd> or <kbd>Ctrl+Y</kbd>. A divider separates window actions from suspended sessions.</p>
 
-<h2>Practice with EDIT</h2><ol><li>Check that M: is mounted and has free space.</li><li>Open EDIT and type a few practice lines.</li><li>Press <kbd>Alt+Tab</kbd>. If your computer intercepts it while using VICE, press <kbd>Ctrl+Y</kbd>.</li><li>Select Shell and wait for the session to save.</li><li>From the command line, open the session picker again and choose the EDIT session. Then save the document.</li></ol>
-<figure><img src="manual-0.5-en/14-sesion.png" alt="Switch session dialog in M: above an unsaved practice note in EDIT"><figcaption>Select Shell to suspend the editor and return to the command line.</figcaption></figure>
-<p>Each session name begins with its app's name. <kbd>Esc</kbd> cancels the picker. Discard removes the selected session after confirmation. Close any open disk channels before switching.</p>
+<h2>Manage windows</h2><p>Use <kbd>Ctrl+F</kbd> to maximize or restore, <kbd>Ctrl+L</kbd> to move, <kbd>Ctrl+E</kbd> to resize and <kbd>Ctrl+N</kbd> to minimize. Adjust the dotted outline with the arrows. Enter applies the change and Esc cancels it.</p>
+<figure><img src="manual-0.5-en/14-sesion.png" alt="Windows menu above Control Panel and EDIT"><figcaption>Use the bracketed key or select a session with the arrows and press Enter.</figcaption></figure>
+<p>Close open disk channels before switching. Minimizing hides a window and keeps its session in Windows. To close it, resume it and use [X] or <kbd>Ctrl+W</kbd>.</p>
 <aside class="note"><p><strong>A session saves the state of an app.</strong> Save your document as well. Resuming after restart requires expansion memory that retains its data and the same compatible build and language.</p></aside>
 <footer><span>DESK-OS 0.5 · User Manual</span><strong>12</strong></footer>
 </section>

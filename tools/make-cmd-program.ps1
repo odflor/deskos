@@ -13,7 +13,8 @@ param(
     [int] $RamSize = 0,
     [ValidateSet(0, 1)]
     [int] $LanguageId = 0,
-    [switch] $KeepScreen
+    [switch] $KeepScreen,
+    [switch] $Utility
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,11 @@ if ($ApiVersion -ne 1) {
     throw "ABI 1 is required. Requested version: $ApiVersion."
 }
 
+if ($Utility -and ($KeepScreen -or $RamSize -gt 0xA000)) {
+    throw "Shell utilities must end below the shared console at 0xB000 and cannot request KeepScreen."
+}
 $flags = 0x02
+if ($Utility) { $flags = $flags -bor 0x08 }
 if ($KeepScreen) { $flags = $flags -bor 0x04 }
 
 # CMDP v1:

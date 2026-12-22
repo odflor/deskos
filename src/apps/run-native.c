@@ -1,3 +1,4 @@
+#include "utility.h"
 #include <cbm.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,7 +70,7 @@ int main(void)
         if (end == args || *end || entry < RAW_MIN_ADDRESS || entry > 0xffffu) goto usage;
     }
     if (device < 8 || device > 11) {
-        puts(TXT_RUN_NATIVE_IEC);
+        utility_write(TXT_RUN_NATIVE_IEC "\r\n");
         return 1;
     }
     IEC_STATUS = 0;
@@ -89,6 +90,7 @@ int main(void)
     if (entry >= 0xD000u) goto bad_file;
 #endif
 
+    utility_flush();
     call(KRNL_NATIVE_EXIT);
     if (!KRNL_REQUEST.result) return 1;
 #ifdef DESKOS_RUN64
@@ -114,9 +116,9 @@ int main(void)
     return 0;
 
 usage:
-    puts(NATIVE_USAGE);
+    utility_write(NATIVE_USAGE "\r\n");
     return 1;
 bad_file:
-    puts(NATIVE_PRG);
+    utility_write(NATIVE_PRG "\r\n");
     return 1;
 }

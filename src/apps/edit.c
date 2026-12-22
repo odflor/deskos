@@ -19,7 +19,7 @@
 #define KEY_RUN 18
 static unsigned char compiled[BASIC_CODE_LIMIT];
 static char compile_status[40];
-#define EDIT_BAR " File      Edit      Run       Help     DESK-OS / BASIC        F7 MENU"
+#define EDIT_BAR " [=]  File  Edit  Run  Windows  Help                                 F7 Menu"
 #define COMPILE_MENU "Compile Ctrl+B\0"
 #define RUN_MENU "Run Ctrl+R\0"
 #define NAV_MENU "Line start F6\0Line end F8\0Program start F2\0Program end F4\0"
@@ -37,17 +37,16 @@ static char compile_status[40];
 #define EDIT_BAR TXT_EDIT_BAR
 #endif
 #define NO_SELECTION 0xffffu
-#define COLUMNS KRNL_TUI_WIDTH
-#define CACHE_VALID (COLUMNS + 1)
+static unsigned char view_x, view_y, columns = KRNL_VIEW_WIDTH, rows_visible = KRNL_VIEW_HEIGHT;
+#define COLUMNS columns
+#define CACHE_VALID (KRNL_VIEW_WIDTH + 1)
 #define DOCUMENT_TOP 1
-#define ROWS 21
+#define ROWS KRNL_VIEW_HEIGHT
 #define FILENAME_MAX 16
 #define ESCAPE 27
-#define MENU_EXIT 240
 #define MENU_NEW 241
 #define MENU_SAVE_AS 242
 #define MENU_HELP 243
-#define MENU_ABOUT 244
 #define HELP_KEY 0x84
 #define KEY_COPY 3
 #define KEY_CUT 24
@@ -67,12 +66,12 @@ static unsigned int edit_row, edit_end;
 #define STATUS_ROW 22
 #define SIZE_ROW 23
 #define CURSOR_ONLY 2
-static char screen[SIZE_ROW + 1][COLUMNS + 2];
+static char screen[SIZE_ROW + 1][KRNL_VIEW_WIDTH + 2];
 static unsigned int displayed_size;
 static unsigned char displayed_dirty, displayed_mark;
 static const char* displayed_status;
 #else
-static char screen[ROWS + 1][COLUMNS + 2];
+static char screen[ROWS + 1][KRNL_VIEW_WIDTH + 2];
 #endif
 static unsigned char marked_from[24], marked_to[24];
 static char filename[FILENAME_MAX + 1];
@@ -118,7 +117,8 @@ static void draw_row(unsigned char x, unsigned char y, unsigned char width,
                 --last;
             }
         }
-        draw(x + first, y, last - first, style, text + first);
+        if (first < width) draw(x + first, y > ROWS ? KRNL_STATUS_ROW : view_y + y - 1,
+                                (last > width ? width : last) - first, style, text + first);
         strcpy(old, text);
         old[CACHE_VALID] = 1;
     }
@@ -234,7 +234,7 @@ static void vertical(unsigned char down)
 
 static void page(unsigned char down)
 {
-    unsigned char rows = ROWS;
+    unsigned char rows = rows_visible;
     unsigned int before;
 #ifdef DESKOS_BASIC_EDITOR
     unsigned int previous, current, seek = 0;
@@ -322,10 +322,11 @@ static void paste(void)
 
 static void render_line(unsigned int row, unsigned int end, unsigned char y)
 {
-    char line[COLUMNS + 1];
+    char line[KRNL_VIEW_WIDTH + 1];
     unsigned int first, last;
     unsigned char left = 0, right = 0, i = 0, value;
     char* cached = screen[y];
+    unsigned char physical_y = view_y + y - 1;
 
     if (selection != NO_SELECTION) {
         first = selection < head ? selection : head;
@@ -341,13 +342,13 @@ static void render_line(unsigned int row, unsigned int end, unsigned char y)
     }
     line[i] = 0;
     if (!right && !marked_to[y]) {
-        draw_row(0, y, COLUMNS, KRNL_TUI_TEXT, line);
+        draw_row(view_x, y, COLUMNS, KRNL_TUI_TEXT, line);
     } else if (!cached[CACHE_VALID] || left != marked_from[y] ||
                right != marked_to[y] || strcmp(cached, line)) {
-        if (left) draw(0, y, left, KRNL_TUI_TEXT, line);
-        if (right) draw(left, y, right - left, KRNL_TUI_TEXT | REVERSE, line + left);
+        if (left) draw(view_x, physical_y, left, KRNL_TUI_TEXT, line);
+        if (right) draw(left + view_x, physical_y, right - left, KRNL_TUI_TEXT | REVERSE, line + left);
         if (right < COLUMNS)
-            draw(right, y, COLUMNS - right, KRNL_TUI_TEXT, line + right);
+            draw(right + view_x, physical_y, COLUMNS - right, KRNL_TUI_TEXT, line + right);
         strcpy(cached, line);
         cached[CACHE_VALID] = 1;
         marked_from[y] = left;
@@ -365,7 +366,7 @@ static void render_document(void)
         top = current;
     }
     edge = top;
-    for (i = 1; i < ROWS && next_row(&edge); ++i) {
+    for (i = 1; i < rows_visible && next_row(&edge); ++i) {
     }
     while (edge < current) {
         next_row(&top);
@@ -373,7 +374,7 @@ static void render_document(void)
     }
 
     row = top;
-    for (y = DOCUMENT_TOP; y < DOCUMENT_TOP + ROWS; ++y) {
+    for (y = DOCUMENT_TOP; y < DOCUMENT_TOP + rows_visible; ++y) {
         end = row_end(row);
         render_line(row, end, y);
         if (row == current) {
@@ -413,7 +414,18 @@ static void render(void)
     } else {
 #endif
         if (!screen[0][CACHE_VALID]) {
-            draw(0, 0, 79, KRNL_TUI_ACCENT | REVERSE, EDIT_BAR);
+#ifdef DESKOS_BASIC_EDITOR
+            KRNL_REQUEST.x = KRNL_FRAME_EDITOR;
+#else
+            KRNL_REQUEST.x = KRNL_FRAME_EDIT;
+#endif
+            call(KRNL_FRAME_DRAW);
+            if (columns != KRNL_REQUEST.x) top = 0;
+            columns = KRNL_REQUEST.x;
+            rows_visible = KRNL_REQUEST.y;
+            view_x = KRNL_REQUEST.data[2];
+            view_y = KRNL_REQUEST.data[3];
+            draw(0, 0, 80, KRNL_TUI_ACCENT | REVERSE, EDIT_BAR);
             screen[0][CACHE_VALID] = 1;
         }
         render_document();
@@ -424,16 +436,16 @@ static void render(void)
         strcat(line, filename[0] ? filename : TXT_EDIT_UNNAMED);
         strcat(line, "  |  ");
         strcat(line, status);
-        draw_row(0, STATUS_ROW, 79, KRNL_TUI_ACCENT | REVERSE, line);
+        draw_row(0, STATUS_ROW, 54, KRNL_TUI_ACCENT | REVERSE, line);
         displayed_status = status;
     }
     if (!screen[SIZE_ROW][CACHE_VALID] || displayed_size != size ||
         displayed_dirty != dirty || displayed_mark != marked) {
-        strcpy(line, dirty ? TXT_EDIT_DIRTY : "  ");
+        strcpy(line, dirty ? "* " : "  ");
         utoa(size, line + strlen(line), 10);
         strcat(line, " / 12288");
-        strcat(line, marked ? TXT_EDIT_SELECTED : " bytes");
-        draw_row(0, SIZE_ROW, 79, KRNL_TUI_TEXT, line);
+        strcat(line, marked ? " selected" : " bytes");
+        draw_row(54, SIZE_ROW, 25, KRNL_TUI_ACCENT | REVERSE, line);
         displayed_size = size;
         displayed_dirty = dirty;
         displayed_mark = marked;
@@ -443,16 +455,16 @@ static void render(void)
     strcat(line, filename[0] ? filename : TXT_EDIT_UNNAMED);
     strcat(line, "  |  ");
     strcat(line, status);
-    draw(0, 22, 79, KRNL_TUI_ACCENT | REVERSE, line);
-    strcpy(line, dirty ? TXT_EDIT_DIRTY : "  ");
+    draw(0, KRNL_STATUS_ROW, 54, KRNL_TUI_ACCENT | REVERSE, line);
+    strcpy(line, dirty ? "* " : "  ");
     utoa(length(), line + strlen(line), 10);
     strcat(line, " / ");
     utoa(CAPACITY, line + strlen(line), 10);
-    strcat(line, selection == NO_SELECTION ? " bytes" : TXT_EDIT_SELECTED);
-    draw(0, 23, 79, KRNL_TUI_TEXT, line);
+    strcat(line, selection == NO_SELECTION ? " bytes" : " selected");
+    draw(54, KRNL_STATUS_ROW, 25, KRNL_TUI_ACCENT | REVERSE, line);
 #endif
     column = head - edit_row;
-    gotoxy(column < COLUMNS ? (unsigned char)column : COLUMNS - 1, edit_y);
+    gotoxy(view_x + (column < COLUMNS ? (unsigned char)column : COLUMNS - 1), view_y + edit_y - 1);
 }
 
 #ifdef DESKOS_BASIC_EDITOR
@@ -471,15 +483,11 @@ static void move_cursor(unsigned int position)
 
 static void popup(const char* title, const char* message, const char* keys, unsigned char input)
 {
-    unsigned char row;
-
-    for (row = 8; row <= (input ? 15 : 13); ++row) {
-        screen[row][CACHE_VALID] = 0;
-    }
+    memset(screen, 0, sizeof(screen));
     tui_dialog(title, message, keys, input);
 }
 
-static void show_help(unsigned char about)
+static void show_help(void)
 {
     static const char* const lines[] = {
         TXT_EDIT_HELP_OPEN,
@@ -493,28 +501,20 @@ static void show_help(unsigned char about)
     };
     unsigned char row;
 
-    if (about) {
 #ifdef DESKOS_BASIC_EDITOR
-        popup(" BASIC - Desktop Operating System", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
+    krnl_tui_box(10, 5, 60, 14, BASIC_HELP_TITLE, TXT_RETURN_KEY);
 #else
-        popup(" EDIT - Desktop Operating System", TXT_ABOUT_CREDIT, TXT_RETURN_KEY, 0);
+    krnl_tui_box(10, 5, 60, 13, TXT_EDIT_HELP_TITLE, TXT_RETURN_KEY);
 #endif
-    } else {
-#ifdef DESKOS_BASIC_EDITOR
-        krnl_tui_box(10, 5, 60, 14, BASIC_HELP_TITLE, TXT_RETURN_KEY);
-#else
-        krnl_tui_box(10, 5, 60, 13, TXT_EDIT_HELP_TITLE, TXT_RETURN_KEY);
-#endif
-        for (row = 0; row < sizeof(lines) / sizeof(lines[0]); ++row) {
-            draw(11, row + 7, 58, KRNL_TUI_POPUP, lines[row]);
-        }
-#ifdef DESKOS_BASIC_EDITOR
-        draw(11, 15, 58, KRNL_TUI_POPUP, COMPILE_HELP);
-        draw(11, 16, 58, KRNL_TUI_POPUP, BASIC_FILE_HELP);
-        screen[18][CACHE_VALID] = 0;
-#endif
-        for (row = 5; row <= 17; ++row) screen[row][CACHE_VALID] = 0;
+    for (row = 0; row < sizeof(lines) / sizeof(lines[0]); ++row) {
+        draw(11, row + 7, 58, KRNL_TUI_POPUP, lines[row]);
     }
+#ifdef DESKOS_BASIC_EDITOR
+    draw(11, 15, 58, KRNL_TUI_POPUP, COMPILE_HELP);
+    draw(11, 16, 58, KRNL_TUI_POPUP, BASIC_FILE_HELP);
+    screen[18][CACHE_VALID] = 0;
+#endif
+    memset(screen, 0, sizeof(screen));
     key();
 }
 
@@ -886,9 +886,7 @@ static void compile_document(unsigned char execute)
         status = compile_status;
     }
     if (execute && published == 1) {
-        krnl_tui_clear();
         basic_vm_run(compiled, size);
-        krnl_tui_clear();
         memset(screen, 0, sizeof(screen));
     } else {
         compile_notice();
@@ -900,18 +898,16 @@ static unsigned char menu(void)
 {
     static const unsigned char definition[] =
 #ifdef DESKOS_BASIC_EDITOR
-        "\x04\x00\x06" TXT_EDIT_MENU_FILE
-        "\x0a\x0d" NAV_MENU TXT_EDIT_MENU_PAGES TXT_EDIT_MENU_EDIT
-        "\x14\x02" COMPILE_MENU RUN_MENU
-        "\x1e\x02" TXT_EDIT_MENU_HELP;
+        "\x03\x05\x04" TXT_EDIT_MENU_FILE
+        "\x0b\x0d" NAV_MENU TXT_EDIT_MENU_PAGES TXT_EDIT_MENU_EDIT
+        "\x11\x02" COMPILE_MENU RUN_MENU;
 #else
-        "\x03\x00\x06" TXT_EDIT_MENU_FILE
-        "\x0a\x09" TXT_EDIT_MENU_PAGES TXT_EDIT_MENU_EDIT
-        "\x14\x02" TXT_EDIT_MENU_HELP;
+        "\x02\x05\x04" TXT_EDIT_MENU_FILE
+        "\x0b\x09" TXT_EDIT_MENU_PAGES TXT_EDIT_MENU_EDIT;
 #endif
     static const unsigned char actions[] = {
         0,
-        MENU_NEW, CH_F1, CH_F3, MENU_SAVE_AS, 0, MENU_EXIT,
+        MENU_NEW, CH_F1, CH_F3, MENU_SAVE_AS,
 #ifdef DESKOS_BASIC_EDITOR
         CH_F6, CH_F8, CH_F2, CH_F4,
 #endif
@@ -920,11 +916,11 @@ static unsigned char menu(void)
 #ifdef DESKOS_BASIC_EDITOR
         KEY_COMPILE, KEY_RUN,
 #endif
-        MENU_HELP, MENU_ABOUT
+        MENU_HELP
     };
     KRNL_REQUEST.y = 1;
     KRNL_REQUEST.style = 22;
-    tui_menu(definition, sizeof(definition), 0);
+    tui_menu(definition, sizeof(definition) - 1, EDIT_BAR);
     memset(screen, 0, sizeof(screen));
     return KRNL_REQUEST.result < sizeof(actions) ? actions[KRNL_REQUEST.result] : 0;
 }
@@ -934,7 +930,6 @@ int main(void)
     unsigned char value;
     char name[FILENAME_MAX + 1];
 
-    krnl_tui_clear();
     call(KRNL_ARGS);
     active_device = document_device = file_device = KRNL_REQUEST.y;
     if (KRNL_REQUEST.data[0]) {
@@ -944,20 +939,35 @@ int main(void)
             if (complete_name(name)) load_document(name, 1);
         }
     }
+    call(KRNL_DESKTOP_QUERY);
+    if (KRNL_REQUEST.count & KRNL_CAP_WINDOWS) {
+        /* Normal size includes two border cells on each axis. */
+        KRNL_REQUEST.x = 70 - 2;
+        KRNL_REQUEST.y = 18 - 2;
+        KRNL_REQUEST.style = KRNL_WIN_RESIZABLE | KRNL_WIN_ADAPTIVE;
+        KRNL_REQUEST.data[0] = 28;
+        KRNL_REQUEST.data[1] = 6;
+        KRNL_REQUEST.data[2] = KRNL_VIEW_WIDTH;
+        KRNL_REQUEST.data[3] = KRNL_VIEW_HEIGHT;
+        call(KRNL_WINDOW_SET);
+    }
     for (;;) {
         render();
-        call(KRNL_KEY_CURSOR);
+        call(KRNL_WINDOW_KEY);
         value = KRNL_REQUEST.result;
         fast_edit = 0;
         if (KRNL_REQUEST.count == KRNL_SESSION_RESUMED) {
             memset(screen, 0, sizeof(screen));
-            krnl_tui_clear();
+            continue;
+        }
+        if (KRNL_REQUEST.count == KRNL_WINDOW_CLOSE) {
+            if (discard()) return 0;
             continue;
         }
         if (value == CH_F7) {
             value = menu();
-            if (value == MENU_HELP || value == MENU_ABOUT) {
-                show_help(value == MENU_ABOUT);
+            if (value == MENU_HELP) {
+                show_help();
                 continue;
             }
             if (value == MENU_SAVE_AS) {
@@ -972,12 +982,6 @@ int main(void)
                     filename[0] = 0;
                     dirty = 0;
                     status = TXT_EDIT_NEW;
-                }
-                continue;
-            }
-            if (value == MENU_EXIT) {
-                if (discard()) {
-                    return 0;
                 }
                 continue;
             }
@@ -1000,7 +1004,7 @@ int main(void)
                 break;
             case KEY_PAGE_UP: page(0); break;
             case KEY_PAGE_DOWN: page(1); break;
-            case HELP_KEY: show_help(0); break;
+            case HELP_KEY: show_help(); break;
             case KEY_COPY: copy_selection(0); break;
             case KEY_CUT: copy_selection(1); break;
             case KEY_PASTE: paste(); break;

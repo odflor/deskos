@@ -2,8 +2,24 @@
  * Accumulate output until input is needed, sending only changed spans. */
 #define COLS KRNL_VIEW_WIDTH
 #define ROWS KRNL_VIEW_HEIGHT
-static unsigned char cells[ROWS][COLS], colors[ROWS][COLS];
-static unsigned char left[ROWS], right[ROWS], cx, cy, cursor_on;
+/* The Shell's private copy is swapped with its session. During a utility
+ * call the top 4 KiB of Bank 1 survive both program loads. Applications
+ * may overwrite that space, so only import it after a utility returns. */
+typedef struct {
+    unsigned char chars[ROWS][COLS], ink[ROWS][COLS], x, y;
+} ShellSurface;
+typedef char surface_fits[sizeof(ShellSurface) <= CMDP_BANK1_END - SHELL_SURFACE_START ? 1 : -1];
+#define shared_surface (*(ShellSurface*)SHELL_SURFACE_START)
+#ifdef SHELL_UTILITY
+#define surface shared_surface
+#else
+static ShellSurface surface;
+#endif
+#define cells (surface.chars)
+#define colors (surface.ink)
+#define cx (surface.x)
+#define cy (surface.y)
+static unsigned char left[ROWS], right[ROWS], cursor_on;
 
 static void invalidate_view(void)
 {
@@ -68,6 +84,7 @@ static void flush_view(void)
     gate(KRNL_CONSOLE_POSITION);
 }
 
+#ifndef SHELL_UTILITY
 static void repaint(void)
 {
     gate(KRNL_SHELL_FRAME);
@@ -120,3 +137,5 @@ static void call(unsigned char op)
             gate(op);
     }
 }
+
+#endif

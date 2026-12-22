@@ -366,13 +366,18 @@ static void show_directory(const Path* path, unsigned char bare,
 static void request_run(unsigned char device, const char* name,
                         const char* arguments, unsigned char flags)
 {
+    flush_view();
+    memcpy(&shared_surface, &surface, sizeof(surface));
     strcpy((char*)KRNL_REQUEST.data, name);
     strcpy((char*)KRNL_REQUEST.data + KRNL_SHELL_ARGUMENT_OFFSET, arguments);
     KRNL_REQUEST.x = KRNL_SHELL_RUN;
     KRNL_REQUEST.y = device;
     KRNL_REQUEST.style = flags;
     call(KRNL_SHELL_ACTION);
-    repaint();
+    if (KRNL_REQUEST.result == CMDP_FLAG_UTILITY) {
+        memcpy(&surface, &shared_surface, sizeof(surface));
+        invalidate_view();
+    } else repaint();
 }
 
 static void select_drive(unsigned char drive)

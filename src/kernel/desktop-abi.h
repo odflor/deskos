@@ -15,11 +15,12 @@ enum deskosk_desktop_operation {
     KRNL_VIEW_DRAW,   /* x/y virtual origin, style as CONSOLE_DRAW, count clipped on return */
     KRNL_STATUS_DRAW, /* x column, style and count as VIEW_DRAW, ignores y */
     KRNL_EVENT_POLL,  /* style event, x key/menu ID or width, y height, count = payload size */
-    KRNL_WINDOW_INFO, /* x/y visible size, data[0..1] scroll origin, style window flags */
+    KRNL_WINDOW_INFO, /* x/y visible size, data[0..1] scroll origin, data[2..3] screen origin, style flags */
     KRNL_WINDOW_SET,  /* x/y initial size, data[0..3] minW,minH,maxW,maxH, style flags */
     KRNL_MENU_SET,    /* x group, y command ID, count PETSCII label bytes, 0 clears item */
     KRNL_GAME_ENTER,  /* full screen, no swap, suspend music */
-    KRNL_GAME_LEAVE   /* restore desktop resources */
+    KRNL_GAME_LEAVE,  /* restore desktop resources */
+    KRNL_VIEW_FOCUS   /* x/y: reveal a three-column tracker cell, result: view changed */
 };
 #define KRNL_CAP_VIEW      0x01
 #define KRNL_CAP_STATUS    0x02
@@ -31,6 +32,8 @@ enum deskosk_desktop_operation {
 #define KRNL_CAP_CLIP      0x80
 #define KRNL_WIN_RESIZABLE 1
 #define KRNL_WIN_ADAPTIVE  2
+#define KRNL_WIN_MAXIMIZED 4
+#define KRNL_WIN_MINIMIZED 8
 enum deskosk_event {
     KRNL_EVENT_NONE, KRNL_EVENT_KEY, KRNL_EVENT_REDRAW, KRNL_EVENT_RESIZE,
     KRNL_EVENT_CLOSE, KRNL_EVENT_MENU, KRNL_EVENT_POINTER, KRNL_EVENT_FOCUS,

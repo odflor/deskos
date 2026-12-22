@@ -1,9 +1,13 @@
+#include <stdio.h>
+#include "utility.h"
 #include <cbm.h>
 #include <conio.h>
 #include <string.h>
 #include "../kernel/deskosk-abi.h"
 #include "../kernel/filename.h"
 #include "chkdsk-reu.h"
+
+static char report_line[128];
 
 #define FILES_PER_BATCH 16
 #define BUFFER_LFN 2
@@ -118,17 +122,18 @@ static int check_iec(unsigned char drive)
     unsigned char count, index, status, type;
 
     if (!block_io(drive, "u1:2 0 1 0", boot_header, sizeof(boot_header), 0)) {
-        cputs("Could not read track 1, sector 0.\r\n");
+        utility_write("Could not read track 1, sector 0.\r\n");
         return 1;
     }
     status = disk_command(drive, "v0");
     if (status) {
-        cprintf("DOS validation failed (status %u).\r\n",
+        sprintf(report_line, "DOS validation failed (status %u).\r\n",
                 (unsigned int)status);
+        utility_write(report_line);
         return 1;
     }
     if (!memcmp(boot_header, boot_signature, sizeof(boot_header)) && !reserve_boot(drive)) {
-        cputs("Could not reserve autoboot.\r\n");
+        utility_write("Could not reserve autoboot.\r\n");
         return 1;
     }
 
@@ -168,18 +173,20 @@ static int check_iec(unsigned char drive)
                 ++checked;
             } else {
                 ++errors;
-                cprintf("Read or block-count error: %s\r\n",
+                sprintf(report_line, "Read or block-count error: %s\r\n",
                         files[index].name);
+                utility_write(report_line);
             }
         }
         offset += count;
     } while (!status);
-    cprintf("DOS validated. Files read: %u. Errors: %u. DOS only: %u.\r\n",
+    sprintf(report_line, "DOS validated. Files read: %u. Errors: %u. DOS only: %u.\r\n",
             checked, errors, omitted);
+    utility_write(report_line);
     return errors != 0;
 
 directory_error:
-    cputs("Could not finish reading the directory.\r\n");
+    utility_write("Could not finish reading the directory.\r\n");
     return 1;
 }
 
@@ -191,18 +198,19 @@ static int check_memory(void)
     KRNL_REQUEST.x = KRNL_REQUEST.count = 0;
     call(KRNL_REU_STATUS);
     if (!KRNL_REQUEST.result || !KRNL_REQUEST.x || !KRNL_REQUEST.count) {
-        cputs("M: is not mounted.\r\n");
+        utility_write("M: is not mounted.\r\n");
         return 1;
     }
     memset(&report, 0, sizeof(report));
     ok = chkdsk_reu(KRNL_REQUEST.result, KRNL_REQUEST.count, &report);
     call(KRNL_REU_RESCAN);
     if (!ok) {
-        cputs("Expanded memory transfer failed. Check incomplete.\r\n");
+        utility_write("Expanded memory transfer failed. Check incomplete.\r\n");
         return 1;
     }
-    cprintf("Files: %u. Entries fixed: %u. Shortened: %u. Blocks freed: %u.\r\n",
+    sprintf(report_line, "Files: %u. Entries fixed: %u. Shortened: %u. Blocks freed: %u.\r\n",
             report.files, report.repaired, report.shortened, report.reclaimed);
+    utility_write(report_line);
     return 0;
 }
 
@@ -227,11 +235,13 @@ int main(void)
     } else if (letter != '.') goto usage;
     if (path[strspn(path, " \t")]) goto usage;
 
-    cprintf("Checking %c:...\r\n",
+    sprintf(report_line, "Checking %c:...\r\n",
             drive ? 'A' + drive - 8 : 'M');
+    utility_write(report_line);
+    utility_flush();
     return drive ? check_iec(drive) : check_memory();
 
 usage:
-    cputs("CHKDSK A:|B:|C:|D:|M:|.\r\n");
+    utility_write("CHKDSK A:|B:|C:|D:|M:|.\r\n");
     return 1;
 }

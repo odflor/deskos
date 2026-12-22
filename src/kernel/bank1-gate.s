@@ -26,6 +26,7 @@ context_map:    .res 1
 context_zp:     .res zpspace
 context_stack:  .res 256
                 .res 1 ; Active device, filled in by the session manager.
+                .res 15 ; KRNL_WINDOW_BYTES, per-instance frame and scroll position
 _bank1_suspend_pending: .res 1
 shell_stack:    .res 256
 shell_sp:       .res 1

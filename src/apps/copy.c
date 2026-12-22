@@ -1,3 +1,4 @@
+#include "utility.h"
 #include "../locale/locale.h"
 #include <conio.h>
 #include <string.h>
@@ -38,7 +39,7 @@ int main(void)
     }
     if (!dos_path(first, active, 0, &src) || !dos_path(second, active, 1, &dst)) goto usage;
     if (!collect_matches(&src) || !match_count) {
-        cputs(TXT_COPY_MISSING_LINE);
+        utility_write(TXT_COPY_MISSING_LINE);
         return 1;
     }
     if (match_count > 1 && *dst.name && !dos_wild(dst.name)) goto usage;
@@ -57,17 +58,17 @@ int main(void)
             result = KRNL_REQUEST.count ? KRNL_COPY_UNSUPPORTED : KRNL_REQUEST.result;
         }
         if (match_count > 1) {
-            cputs(matches[i]);
-            cputs("  ");
+            utility_write(matches[i]);
+            utility_write("  ");
         }
-        cputs(result >= KRNL_COPY_OK && result <= KRNL_COPY_PARTIAL
+        utility_write(result >= KRNL_COPY_OK && result <= KRNL_COPY_PARTIAL
                  ? messages[result - KRNL_COPY_OK] : TXT_COPY_API_MISSING);
-        cputs("\r\n");
+        utility_write("\r\n");
         if (result != KRNL_COPY_OK) failed = 1;
     }
     return failed;
 
 usage:
-    cputs(TXT_COPY_USAGE);
+    utility_write(TXT_COPY_USAGE);
     return 1;
 }

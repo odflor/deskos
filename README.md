@@ -14,7 +14,7 @@ Desktop Operating System includes a command shell with batch files, a SEQ text e
 
 In VICE, mount `build/desk-os.d71` on the 1571 at device 8 and use the 80-column display. The project launcher sets both up for you. Startup requires a mounted `M:` volume. If the volume header or capacity is incompatible, **Y** formats it, erasing all files and saved sessions. **N** or **Esc** stops startup without formatting. A read error stops startup without offering to format. A compatible volume mounts automatically.
 
-Press **F7** or **Return** to open System, then **Return** on Command shell. **F3** is a shortcut to that entry. At the prompt, type `HELP` or press the physical **HELP** key. The guide has seven pages covering the console, files, programs and batches, EDIT, BASIC and BASRUN, COMPOSE and PLAY, and Expanded Memory. Enter advances and Esc returns to the shell. Keep the boot image mounted at device 8 so the kernel can load the shell and system commands.
+Press **F7** or **Return** to open Desktop, then **Return** on Command shell. At the prompt, type `HELP` or press the physical **HELP** key. The guide has seven pages covering the console, files, programs and batches, EDIT, BASIC and BASRUN, COMPOSE and PLAY, and Expanded Memory. Enter advances and Esc returns to the shell. Keep the boot image mounted at device 8 so the kernel can load the shell and system commands.
 
 | Command | What it does |
 | --- | --- |
@@ -29,11 +29,19 @@ Press **F7** or **Return** to open System, then **Return** on Command shell. **F
 | `STATUS`, `MEM`, `VER` | Show the last CMDP exit code, the memory map, and the system version, respectively. |
 | `CLS` | Clears the screen and returns to the prompt. |
 | **F3** | Recalls the last shell command for editing. |
-| **F5** or **F7 → Applications** | Browse PRG files ending in `.cmd` on the active drive from the desktop or shell. Use A–D or M to change drives, F5 to reread a disk, Up/Down to select, Left/Right to change pages, Return to launch or Esc to cancel. |
+| **F7**, then **Right** on the desktop | Open Applications for windowed `.cmd` programs and compiled BASIC `.prg` files on the active drive. Use A–D or M to change drives, Up/Down to select across pages, Left/Right to switch menus, Return to launch or Esc to cancel. |
 | `EXIT` or **Esc** at the prompt | Close this shell and return to the desktop or its caller. |
-| **F7 → Power off** | Halt DESK-OS. If suspended sessions exist, review them and press Y to proceed or N/Esc to cancel. Switch off manually when the safe shutdown message appears. |
+| **Desktop → Power off** | Halt DESK-OS. If suspended sessions exist, review them and press Y to proceed or N/Esc to cancel. Switch off manually when the safe shutdown message appears. |
 
 DESK-OS filenames can contain up to 16 PETSCII characters. Use letters, digits, hyphens, underscores, and an optional period before the extension. Match the spelling shown by `DIR`. PRG execution also matches shifted and unshifted PETSCII letters. File commands accept `*` and `?` wildcards.
+
+### Applications and external commands
+
+**SHELL, CONTROL, EDIT, BASIC, COMPOSE, PLAY and BASRUN** are applications. Launching one from the shell opens its own window. Closing it returns to the calling shell.
+
+**HELLO, MEM, COPY, CHKDSK, HELP, RUN128 and RUN64** are external shell commands. They share the shell window and write to its console. They have no separate menu, status bar or Windows entry. RUN128 and RUN64 leave DESK-OS when the native launch succeeds.
+
+Applications reads the CMDP header, so renaming a utility does not make it a desktop application. Package utilities with `tools/make-cmd-program.ps1 -Utility` and link `src/apps/utility.c`. The shell and utilities reserve `$B000–$BFFF` in Bank 1 for the shared console during command execution. Each can use up to 40 KiB below that area. Other applications can use all 44 KiB.
 
 ### Running batches, BASIC and native programs
 
@@ -51,7 +59,7 @@ Store a batch file as SEQ with a `.bat` extension and run it by name or with `RU
 `EDIT` opens a blank document. `EDIT notes` opens `notes.txt` on the active drive. The editor adds `.txt` when you omit the extension and keeps any extension you provide. If the file does not exist, the editor starts a blank document and suggests that name when you save. It supports SEQ documents of up to 31 KiB on IEC drives or `M:`.
 
 - **F1** opens the file dialog. Choose a drive with **F2**, then press **F1** or Enter on an empty name for its SEQ list. The save dialog also offers **F2** to change the drive.
-- **F3** saves. **F7** opens the File, Edit, and Help menus. **HELP** or **Help → Help** opens a yellow help window. **Help → About** shows the program name and the credit “Made by Crazy Retro Boy”.
+- **F3** saves. **F7** opens the File, Edit, and Help menus. **HELP** or **Help → Help** opens a yellow help window. **Help → About DESK-OS** opens the same version and credit dialog across the desktop and all CMDPs (“Made by Crazy Retro Boy”).
 - **F2/F4** move to the start/end of the document. **F6/F8** move to the start/end of the current screen line. **Ctrl+U/Ctrl+D** move up/down a page and are also available in **F7 → Edit**. **Tab** inserts four spaces.
 - **F5** marks the beginning of a selection. Move the cursor, then use **Ctrl+C**, **Ctrl+X**, or **Ctrl+V** to copy, cut, or paste. The clipboard holds 512 bytes. **Esc** cancels the selection.
 
@@ -59,9 +67,13 @@ Store a batch file as SEQ with a `.bat` extension and run it by name or with `RU
 
 `M:` allocates 512-byte blocks for files and sessions. A 16 MiB REU provides 16,312 KiB. Each file can hold up to 65,535 bytes. `DIR` shows each file's size along with allocated and free space. Run `FORMAT M:` to initialize a volume that uses the previous format.
 
-SHELL.CMD runs in Bank 1 inside a maximized 78 × 21 viewport. The shell keeps its text, attributes, command history and batch stack in its own address space. Launching a child parks this state in M:. After a normal return the kernel restores the caller. For legacy console output, press a key at the return prompt. The other applications still use their legacy display paths.
+The VICE launcher enables a 1351 mouse on port 1 and a numeric-keypad joystick on port 2. Open **Desktop → Control Panel**, choose **control.cmd** in Applications, or type `control` in the shell. The Desktop shortcut restores a minimized panel or starts it from A:. Select a device with the arrow keys and Enter, a left click or Fire. The setting takes effect immediately. **Save as default** writes `control.cfg` to A: for the next boot. Without a saved setting, both devices are enabled. Move the pointer and use the left button or Fire to select a menu or window control. **[X]** (keyboard **Ctrl+W**) closes, **[-]** minimizes, **[+]** maximizes and **[=]** restores. Hold the button on the title bar to move a restored window or on the lower-right **/** grip to resize it. During a move or resize, a dotted outline shows the proposed position or size while the original window stays visible. Release the mouse button or Fire to apply, or press Esc to cancel. Text entry and confirmation dialogs still use the keyboard.
 
-**F7** opens System inside the shell. **Return to desktop** suspends it. Choose **Command shell** to reuse a suspended shell or **Sessions** to select a specific instance. **Alt+Tab** (or **Ctrl+Y** in VICE) opens the session selector. Close all files before switching. Transfer progress appears on the status line. Recovery after a restart is manual and requires a matching build and persistent expansion contents.
+EDIT and BASIC start centered at 70 × 18 cells including borders. COMPOSE starts maximized at 80 × 23. Choose **Windows** with **F7** and the arrow keys, or press **Ctrl+Y**. Use **Ctrl+F** to maximize or restore, **Ctrl+L** to move, **Ctrl+E** to resize and **Ctrl+N** to minimize. These shortcuts work directly in resizable windows and in their Windows menu. A divider separates window actions from suspended sessions. Press a bracketed key while its menu is open to choose that item. Use the arrows to adjust the outline, Return to apply and Esc to cancel. Select a minimized instance from **Windows** on the desktop to resume it. EDIT and BASIC reflow text. COMPOSE scrolls its grid to follow the selected note.
+
+SHELL uses a maximized 78 × 21 viewport. The shell keeps its text, attributes, command history and batch stack in its own address space. Launching a child parks this state in M:. After a normal return the kernel restores the caller. For legacy console output, press a key at the return prompt. The other applications still use their legacy display paths.
+
+**F7** opens the hamburger menu inside the shell. **Return to desktop** suspends it. Choose **Command shell** to reuse a suspended shell or **Windows** to select a specific instance. **Alt+Tab** (or **Ctrl+Y** in VICE) opens the session selector. Close all files before switching. Transfer progress appears on the status line. Recovery after a restart is manual and requires a matching build and persistent expansion contents.
 
 ## 3. Architecture for developers
 
@@ -69,7 +81,7 @@ The kernel starts at `$1400` in **Bank 0**. The Bank 1 `shell.cmd` program parse
 
 - **Application loading.** Bank 0 holds the resident desktop and kernel. Bank 1 provides 44 KiB at `$1000–$BFFF`. Each CMDP divides its window among code, data, and stack and declares its total RAM requirement and on-disk payload size in its v1 header.
 - **ABI 1.** CMDPs call services through a gateway at `$0E00` and a mailbox at `$0F70` with a 128-byte buffer. The gateway saves the Bank 1 context, switches the MMU map to service the call, and restores the application's map. See the [C interface](src/kernel/deskosk-abi.h).
-- **Menus.** The desktop and SHELL share System and Applications. Applications lists up to 16 entries per page. The loader validates CMDP headers and reports progress and errors on the status line while preserving the previous screen. Application-defined desktop menus are pending.
+- **Menus.** The desktop bar shows **Desktop**, **Applications**, **Windows** and **Help**. Help is always the last menu. Press **F7** to open the menu bar. Left and Right cycle through its titles even when Windows is empty. A yellow highlight marks the active title. In applications, **[=]** replaces Desktop. Only the active desktop shows Applications. Use **Alt+Tab** or **Ctrl+Y** for Windows. In EDIT, BASIC and COMPOSE, **Ctrl+G** opens the hamburger menu and **F7** opens the application menus. Applications caches up to 512 names, 16 per page. It scans only at desktop startup and when the active drive changes. After swapping disks in the same drive, select another drive and switch back. The loader validates CMDP headers and reports progress and errors on the status line while preserving the previous screen. Application-defined desktop menus are pending.
 - **Disk I/O.** The kernel provides two concurrent channels shared by IEC and expanded memory. An open operation returns a handle for reads, writes, and close. `EDIT` uses the mailbox, and `COPY` uses the same file services inside the kernel. `CHKDSK` runs in Bank 1 and writes filesystem repairs. On IEC drives, DOS validation can discard improperly closed files. On `M:`, a damaged chain may require shortening the file to the blocks that can be recovered.
 - **Sessions.** The kernel saves the Bank 1 range declared by the CMDP and its execution context in a `.swp` file. It verifies the snapshot before restoring it and frees its blocks after resuming.
 
@@ -103,7 +115,7 @@ Use `-ReuSize` or `-GeoRamSize` to select capacity in KiB. The GeoRAM launcher a
 
 The six launchers were tested in VICE. With either expansion active, `FORMAT M:`, a file copy to and from `M:`, and `CHKDSK M:` were verified. The NeoRAM Remix cartridge still needs a physical C128 test.
 
-The build creates `build/desk-os.d71` with the boot sector, `boot`, `kernel`, and `shell`. It packages EDIT, BASIC, BASRUN, COMPOSE and PLAY in Bank 1, and the shell utilities and native launchers in Bank 0. The disk contains `circuit.bas` and `sky-arc.bas` as SEQ files. Musical examples go on `build/music.d71` at B:.
+The build creates `build/desk-os.d71` with the boot sector, `boot`, `kernel`, and `shell`. It packages all applications, including `control.cmd`, and external shell commands for Bank 1. The disk contains `circuit.bas` and `sky-arc.bas` as SEQ files. Musical examples go on `build/music.d71` at B:.
 
 The build recreates its target images. Keep working files on a separate disk or use `-ImageName test.d71` to build a separate system image. Intermediate files and the linker map go in `build/`. The launchers use 1571 drives, 80 columns and 16 KiB of VDC RAM.
 

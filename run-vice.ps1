@@ -43,5 +43,5 @@ $memory = switch ($Expansion) {
 }
 # Explicitly disable unused cartridges, even if VICE has saved them as defaults.
 & $vice -keymap 0 -drive8type 1571 -8 $disk -drive9type 1571 -9 $musicDisk `
-    -sidextra 1 -sid2address 0xd420 -VDC16KB -80col @memory @ViceArguments | Out-Host
+    -sidextra 1 -sid2address 0xd420 -VDC16KB -80col @memory -controlport1device 3 -controlport2device 1 -joydev2 1 -mouse @ViceArguments | Out-Host
 if ($LASTEXITCODE) { throw "VICE exited with code $LASTEXITCODE." }

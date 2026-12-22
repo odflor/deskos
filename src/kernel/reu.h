@@ -2,6 +2,8 @@
 #define DESKOS_REU_H
 
 #define REU_BLOCK_SIZE 512
+#define SWAP_BLOCKS 8
+#define SWAP_SCREEN 416
 #define REU_DIRECTORY_STRIDE 32u
 #define REU_END_OF_CHAIN 0xffffu
 #define REU_MAX_BLOCKS 32768u

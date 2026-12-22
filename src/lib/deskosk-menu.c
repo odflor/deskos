@@ -3,6 +3,7 @@
 #include <string.h>
 #include "tui.h"
 
+#pragma register-vars (on)
 #define MAX_GROUPS 8
 #define MAX_ROWS 22
 
@@ -36,13 +37,12 @@ static void draw_item(const MenuGroup* group, unsigned char row, unsigned char s
     }
 }
 
-static void erase_group(const MenuGroup* group)
+static unsigned char bar_service(unsigned char command)
 {
-    unsigned char row;
-
-    textcolor(KRNL_TUI_TEXT);
-    for (row = 0; row < group->height; ++row)
-        cclearxy(group->x, KRNL_REQUEST.y + row, KRNL_REQUEST.style);
+    KRNL_REQUEST.x = command;
+    KRNL_REQUEST.operation = KRNL_BAR_MENU;
+    ((void (*)(void))0x0E00)();
+    return KRNL_REQUEST.result;
 }
 
 void tui_menu(const unsigned char* definition, unsigned int size, const char* title)
@@ -51,9 +51,15 @@ void tui_menu(const unsigned char* definition, unsigned int size, const char* ti
     register MenuGroup* menu;
     register const unsigned char* next;
     const unsigned char* end;
-    unsigned char group_count, item, first = 1;
+    static const char* bar;
+    static unsigned char group_count, item;
+    unsigned char first = 1;
     register unsigned char index, selected;
-    unsigned char previous, key, y = KRNL_REQUEST.y, width = KRNL_REQUEST.style;
+    static unsigned char previous, key, y, width;
+
+    y = KRNL_REQUEST.y;
+    width = KRNL_REQUEST.style;
+    bar = 0;
 
     KRNL_REQUEST.result = 0;
     next = definition;
@@ -64,6 +70,10 @@ void tui_menu(const unsigned char* definition, unsigned int size, const char* ti
     group_count = *next++;
     if (!group_count || group_count > MAX_GROUPS) return;
 
+    if (group_count > 1) {
+        bar = title;
+        title = 0;
+    }
     for (index = 0; index < group_count; ++index) {
         menu = &groups[index];
         if (end - next < 2) return;
@@ -84,29 +94,60 @@ void tui_menu(const unsigned char* definition, unsigned int size, const char* ti
     }
     if (next != end) return;
 
-    index = 0;
+    index = bar ? bar_service(KRNL_BAR_SAVE) : 0;
+    if (index >= group_count) index = 0;
     for (;;) {
         menu = &groups[index];
         selected = 0;
+        if (bar) krnl_tui_text_span(menu->x, 0, menu->x == 17 ? 5 : 6, KRNL_TUI_POPUP | 128,
+                                    (const unsigned char*)bar + menu->x);
         krnl_tui_box(menu->x, KRNL_REQUEST.y, KRNL_REQUEST.style, menu->height, title,
                      title ? TXT_PICK_KEYS : "");
         for (item = 0; item < menu->count; ++item) draw_item(menu, item, item == selected);
 
         for (;;) {
-            key = tui_application_key();
+            if (bar) {
+                KRNL_REQUEST.data[0] = menu->x;
+                KRNL_REQUEST.data[1] = selected;
+                KRNL_REQUEST.count = menu->count;
+                key = bar_service(KRNL_BAR_PICK);
+                selected = KRNL_REQUEST.data[1];
+                KRNL_REQUEST.result = 0;
+            } else key = tui_application_key();
             if (KRNL_REQUEST.count == KRNL_SESSION_RESUMED) return;
             KRNL_REQUEST.y = y;
             KRNL_REQUEST.style = width;
-            if (key == CH_ENTER || key == 10 || key == CH_ESC) {
+            if (key >= 'a' && key <= 'z') {
+                for (item = 0; item < menu->count; ++item) {
+                    next = item_label(menu, item);
+                    if (*next == '[' && next[1] == key) {
+                        selected = item;
+                        key = CH_ENTER;
+                        break;
+                    }
+                }
+            }
+            if (key == CH_ENTER || key == 10 || key == CH_ESC || key == CH_F7) {
+                if (bar) bar_service(KRNL_BAR_RESTORE);
                 if (key == CH_ENTER || key == 10)
                     KRNL_REQUEST.result = menu->first_item + selected;
-                erase_group(menu);
                 return;
             }
             if (group_count > 1 && (key == CH_CURS_LEFT || key == CH_CURS_RIGHT)) {
-                erase_group(menu);
-                if (key == CH_CURS_LEFT) index = index ? index - 1 : group_count - 1;
-                else if (++index == group_count) index = 0;
+                bar_service(KRNL_BAR_RESTORE);
+                if (key == CH_CURS_LEFT ? !index : index + 1 == group_count) {
+                    key = bar_service(index ? KRNL_BAR_WINDOWS : KRNL_BAR_SYSTEM);
+                    if (!key) return;
+                    if (key == 0x84) {
+                        KRNL_REQUEST.result = first; /* Help follows the application actions. */
+                        return;
+                    }
+                    KRNL_REQUEST.result = 0;
+                    KRNL_REQUEST.y = y;
+                    KRNL_REQUEST.style = width;
+                    index = key == CH_CURS_LEFT ? group_count - 1 : 0;
+                } else if (key == CH_CURS_LEFT) --index;
+                else ++index;
                 break;
             }
             previous = selected;

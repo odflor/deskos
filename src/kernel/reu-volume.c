@@ -37,6 +37,7 @@ static unsigned char block_dma(unsigned int block, unsigned int offset,
 
 static unsigned char directory_dma(unsigned char slot, unsigned char command)
 {
+    if (command == 0x90) sessions_dirty = 1;
     return krnl_expanded_transfer((unsigned int)slot * REU_DIRECTORY_STRIDE, 0,
                &record, sizeof(record), command);
 }
@@ -187,12 +188,12 @@ unsigned char krnl_reu_file_transfer(unsigned char slot, unsigned int offset,
     return 1;
 }
 
-/* Swap payloads start at logical block 1. Coalesce consecutive physical
+/* Swap payloads follow metadata and the window image. Coalesce consecutive physical
  * blocks while retaining the ordinary on-disk FAT chain. */
 unsigned char krnl_reu_swap_payload(unsigned char slot, unsigned int size, unsigned char command)
 {
     unsigned int address = CMDP_BANK1_START, block, last, next, bytes;
-    unsigned char index = 1;
+    unsigned char index = SWAP_BLOCKS;
 
     while (size) {
         last = block = find_block(slot, index, command == 0x90);
@@ -223,6 +224,7 @@ unsigned int krnl_reu_data_blocks(void)
 
 void krnl_reu_invalidate_cache(void)
 {
+    sessions_dirty = 1;
     cursor_slot = 0;
     next_free = first_data;
 }
@@ -242,6 +244,7 @@ unsigned int krnl_reu_used_blocks(void)
 unsigned char krnl_reu_mount(void)
 {
     unsigned char header[6];
+    sessions_dirty = 1;
     total_blocks = reu_detected == KRNL_REU_16MIB ? REU_MAX_BLOCKS :
                    (unsigned int)reu_detected << 7;
     fat_base = ((unsigned int)reu_slots + 1) * REU_DIRECTORY_STRIDE;

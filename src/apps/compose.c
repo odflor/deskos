@@ -11,9 +11,7 @@
 #define ESCAPE 27
 #define GRID_HEIGHT 16
 #define ACTION_NEW 1
-#define ACTION_EXIT 2
 #define ACTION_HELP 3
-#define ACTION_ABOUT 4
 #define ACTION_SAVE_AS 5
 #define ACTION_SUBTITLE 6
 #define ACTION_ORDER 7
@@ -42,7 +40,6 @@ static unsigned char key(void)
 
 static void invalidate(void)
 {
-    krnl_tui_clear();
     last_page = 255;
 }
 
@@ -299,6 +296,18 @@ static void format_note(char* cell, unsigned char value)
     }
 }
 
+static void grid_draw(unsigned char x, unsigned char y, unsigned char width,
+                      unsigned char style, const char* text)
+{
+    unsigned char i;
+    KRNL_REQUEST.x = x - 1;
+    KRNL_REQUEST.y = y - 2;
+    KRNL_REQUEST.style = style;
+    KRNL_REQUEST.count = width;
+    for (i = 0; i < width; ++i) KRNL_REQUEST.data[i] = *text ? *text++ : 32;
+    mus_call(KRNL_VIEW_DRAW);
+}
+
 static void draw_cell(unsigned char index, unsigned char voice, unsigned char page,
                       unsigned char style)
 {
@@ -306,7 +315,7 @@ static void draw_cell(unsigned char index, unsigned char voice, unsigned char pa
 
     format_note(cell, song.notes[song.order[order]][index][voice]);
     cell[3] = 0;
-    mus_draw(9 + voice * 11, 4 + index - page, 3, style, cell);
+    grid_draw(9 + voice * 11, 4 + index - page, 3, style, cell);
 }
 
 static void grid_row(unsigned char index, unsigned char page)
@@ -322,7 +331,7 @@ static void grid_row(unsigned char index, unsigned char page)
     for (column = 0; column < MUS_TRACKS; ++column) {
         format_note(line + 6 + column * 11, notes[column]);
     }
-    mus_draw(3, 4 + index - page, sizeof(line) - 1, KRNL_TUI_TEXT, line);
+    grid_draw(3, 4 + index - page, sizeof(line) - 1, KRNL_TUI_TEXT, line);
 }
 
 static void render(unsigned char quick)
@@ -331,9 +340,15 @@ static void render(unsigned char quick)
     char text[80];
     const char* cue;
 
+    KRNL_REQUEST.x = 8 + track * 11;
+    KRNL_REQUEST.y = 2 + row - page;
+    mus_call(KRNL_VIEW_FOCUS);
+    if (KRNL_REQUEST.result) invalidate();
     if (last_page == 255) {
-        mus_draw(0, 0, 79, KRNL_TUI_ACCENT | REVERSE, TXT_MUS_TITLE);
-        mus_draw(3, 3, 73, KRNL_TUI_TEXT, "      SID1-1     SID1-2     SID1-3     SID2-1     SID2-2     SID2-3");
+        KRNL_REQUEST.x = KRNL_FRAME_COMPOSE;
+        mus_call(KRNL_FRAME_DRAW);
+        mus_draw(0, 0, 80, KRNL_TUI_ACCENT | REVERSE, TXT_MUS_TITLE);
+        grid_draw(3, 3, 73, KRNL_TUI_TEXT, "      SID1-1     SID1-2     SID1-3     SID2-1     SID2-2     SID2-3");
     }
     if (page != last_page || order != last_order) {
         for (line = page; line < page + GRID_HEIGHT; ++line) grid_row(line, page);
@@ -348,33 +363,33 @@ static void render(unsigned char quick)
     last_row = row;
     last_track = track;
     cue = subtitle();
-    if (!quick || cue != last_subtitle) mus_draw(3, 20, 73, KRNL_TUI_POPUP, cue);
+    if (!quick || cue != last_subtitle) grid_draw(3, 20, 73, KRNL_TUI_POPUP, cue);
     last_subtitle = cue;
     if (quick) return;
     sprintf(text, "%02u/%02u  %s %u   %u BPM   %s %u   %s   %s", order + 1, song.orders,
             TXT_MUS_PATTERN_SHORT, song.order[order], song.tempo, TXT_MUS_OCTAVE,
             octave, waves[song.wave[track]], mus_sound_name(sound));
-    mus_draw(0, 2, 79, KRNL_TUI_POPUP, text);
+    grid_draw(1, 2, KRNL_VIEW_WIDTH, KRNL_TUI_POPUP, text);
     sprintf(text, "%c %s %s | %s", dirty ? '*' : ' ', TXT_MUS_FILE,
             filename[0] ? filename : TXT_MUS_UNNAMED, message);
-    mus_draw(0, 22, 79, KRNL_TUI_ACCENT | REVERSE, text);
+    mus_draw(0, KRNL_STATUS_ROW, 79, KRNL_TUI_ACCENT | REVERSE, text);
 }
 
 static unsigned char menu(void)
 {
     static const unsigned char definition[] =
-        "\x03" "\x00\x06" TXT_EDIT_MENU_FILE
-        "\x0a\x0f" TXT_MUS_MENU_SONG TXT_EDIT_MENU_PAGES "\x18\x02" TXT_EDIT_MENU_HELP;
+        "\x02" "\x05\x04" TXT_EDIT_MENU_FILE
+        "\x0b\x0f" TXT_MUS_MENU_SONG TXT_EDIT_MENU_PAGES;
     static const unsigned char actions[] = {
-        0, ACTION_NEW, CH_F1, CH_F3, ACTION_SAVE_AS, 0, ACTION_EXIT,
+        0, ACTION_NEW, CH_F1, CH_F3, ACTION_SAVE_AS,
         ACTION_SUBTITLE, ACTION_ORDER, CH_F5, ACTION_SID, ACTION_WAVE,
         0, CH_F6, CH_F8, CH_F2, CH_F4, 0, KEY_EXTEND_NOTE, KEY_SHORTEN_NOTE,
         KEY_PAGE_UP, KEY_PAGE_DOWN,
-        ACTION_HELP, ACTION_ABOUT
+        ACTION_HELP
     };
     KRNL_REQUEST.y = 1;
     KRNL_REQUEST.style = 24;
-    tui_menu(definition, sizeof(definition), 0);
+    tui_menu(definition, sizeof(definition) - 1, TXT_MUS_TITLE);
     return KRNL_REQUEST.result < sizeof(actions) ? actions[KRNL_REQUEST.result] : 0;
 }
 
@@ -430,6 +445,18 @@ int main(void)
             if (mus_name(name, 1)) load_document(name, device);
         }
     }
+    mus_call(KRNL_DESKTOP_QUERY);
+    if (KRNL_REQUEST.count & KRNL_CAP_WINDOWS) {
+        /* Normal size includes two border cells on each axis. */
+        KRNL_REQUEST.x = 70 - 2;
+        KRNL_REQUEST.y = 18 - 2;
+        KRNL_REQUEST.style = KRNL_WIN_RESIZABLE | KRNL_WIN_MAXIMIZED;
+        KRNL_REQUEST.data[0] = 32;
+        KRNL_REQUEST.data[1] = 8;
+        KRNL_REQUEST.data[2] = KRNL_VIEW_WIDTH;
+        KRNL_REQUEST.data[3] = KRNL_VIEW_HEIGHT;
+        mus_call(KRNL_WINDOW_SET);
+    }
     invalidate();
     for (;;) {
         render(quick);
@@ -440,15 +467,19 @@ int main(void)
             continue;
         }
         value = KRNL_REQUEST.result;
+        if (KRNL_REQUEST.count == KRNL_WINDOW_CLOSE) {
+            if (discard()) break;
+            invalidate();
+            continue;
+        }
         action = value == CH_F7 ? menu() : 0;
-        if (action == ACTION_EXIT && discard()) break;
         if (action == ACTION_NEW && discard()) {
             mus_new(&song);
             filename[0] = 0;
             order = row = track = dirty = foreign = legacy_preview = 0;
             message = TXT_MUS_NEW;
-        } else if (action == ACTION_HELP || action == ACTION_ABOUT || value == 0x84) {
-            popup(TXT_MUS_ABOUT, action == ACTION_ABOUT ? TXT_ABOUT_CREDIT : TXT_MUS_HELP,
+        } else if (action == ACTION_HELP || value == 0x84) {
+            popup(" COMPOSE Help", TXT_MUS_HELP,
                   TXT_RETURN_KEY, 0);
             key();
         } else if (action >= CH_F1 || action == KEY_EXTEND_NOTE || action == KEY_SHORTEN_NOTE ||

@@ -51,6 +51,8 @@ int main(void)
     char name[KRNL_FILENAME_MAX + 1];
     const char* argument;
     unsigned char device, drive, valid = 1;
+    KRNL_REQUEST.x = KRNL_BAR_BASIC;
+    call(KRNL_BAR_MENU);
     call(KRNL_ARGS);
     device = KRNL_REQUEST.y;
     argument = (const char*)KRNL_REQUEST.data;

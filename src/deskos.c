@@ -19,6 +19,7 @@
 #define CMDP_HEADER_SIZE 16
 #define CMDP_FLAG_BANK1  0x02
 #define CMDP_FLAG_KEEP_SCREEN 0x04
+unsigned char utility_active;
 
 unsigned char current_drive = 8;
 static unsigned char program_drive;
@@ -60,7 +61,8 @@ unsigned char krnl_cmd_name(const char* name)
     unsigned char i;
     unsigned int length = strlen(name);
     if (length <= 4 || length > KRNL_FILENAME_MAX ||
-        !same_prg_name(name + length - 4, ".cmd")) return 0;
+        (!same_prg_name(name + length - 4, ".cmd") &&
+         !same_prg_name(name + length - 4, ".prg"))) return 0;
     /* Use the literal directory spelling, never an IEC command or pattern. */
     if (*name == '$' || *name == '@' || strpbrk(name, "\"*?:,")) return 0;
     for (i = 0; i < length; ++i)
@@ -112,7 +114,22 @@ static unsigned char open_program(const char* name)
     return program_slot ? 0 : 4;
 }
 
-static int run_program(const char* requested)
+/* Probe only the signature and flags after closing the directory channel. */
+unsigned char krnl_is_application(const char* name)
+{
+    unsigned char header[6];
+    int n;
+    program_drive = current_drive;
+    if (open_program(name)) return 0;
+    n = read_program(header, sizeof(header));
+    close_program();
+    return n == sizeof(header) &&
+        (!memcmp(header, BASIC_HEADER, BASIC_HEADER_SIZE) ||
+         (!memcmp(header, "\x43\x4d\x44\x50\x01", 5) &&
+          (header[5] == CMDP_FLAG_BANK1 || header[5] == (CMDP_FLAG_BANK1 | CMDP_FLAG_KEEP_SCREEN))));
+}
+
+static int run_program(const char* requested, unsigned char from_shell)
 {
     unsigned char header[CMDP_HEADER_SIZE];
     char name[32], label[26];
@@ -172,7 +189,8 @@ static int run_program(const char* requested)
     payload_size = little_endian_word(&header[10]);
     ram_size = little_endian_word(&header[13]);
 
-    if ((flags != CMDP_FLAG_BANK1 && flags != (CMDP_FLAG_BANK1 | CMDP_FLAG_KEEP_SCREEN)) ||
+    if ((flags != CMDP_FLAG_BANK1 && flags != (CMDP_FLAG_BANK1 | CMDP_FLAG_KEEP_SCREEN) &&
+         !(from_shell && flags == (CMDP_FLAG_BANK1 | CMDP_FLAG_UTILITY) && ram_size <= SHELL_SURFACE_START - CMDP_BANK1_START)) ||
         entry_offset >= payload_size || ram_size < payload_size ||
         load_address != CMDP_BANK1_START || ram_size > CMDP_BANK1_SIZE)
         goto invalid_cmdp;
@@ -199,13 +217,10 @@ static int run_program(const char* requested)
     close_program();
     krnl_keyboard_editor_keys(1);
     krnl_session_set_program(name, ram_size);
-    if ((flags & CMDP_FLAG_KEEP_SCREEN) && !same_prg_name(name, "shell.cmd"))
-        krnl_console_start(name);
-    else {
-        krnl_status("");
-        textcolor(KRNL_TUI_TEXT);
-        gotoxy(0, 0);
-    }
+    utility_active = flags & CMDP_FLAG_UTILITY;
+    krnl_status(utility_active ? " Command shell" : "");
+    textcolor(KRNL_TUI_TEXT);
+    if (!utility_active) gotoxy(0, 0);
     exit_code = krnl_bank1_run(load_address + entry_offset);
     keep_output = !shell_active && (flags & CMDP_FLAG_KEEP_SCREEN);
     shell_active = 0;
@@ -236,7 +251,7 @@ static unsigned char same_prg_name(const char* left, const char* right)
     return *left == *right;
 }
 
-static unsigned char iec_file_type(char* name, unsigned char fold_prg)
+static unsigned char iec_file_type(char* name, unsigned char fold_name)
 {
     struct cbm_dirent entry;
     unsigned char type = 255;
@@ -250,7 +265,7 @@ static unsigned char iec_file_type(char* name, unsigned char fold_prg)
                 strcpy(match, entry.name);
                 break;
             }
-            if (type == 255 && fold_prg && entry.type == CBM_T_PRG && same_prg_name(entry.name, name)) {
+            if (type == 255 && fold_name && entry.type == CBM_T_PRG && same_prg_name(entry.name, name)) {
                 type = entry.type;
                 strcpy(match, entry.name);
             }
@@ -303,12 +318,12 @@ static void require_volume(void)
     mounted = 1;
 }
 
-static unsigned char program_exists(char* name, unsigned char fold_prg)
+static unsigned char program_exists(char* name, unsigned char fold_name)
 {
     unsigned char slot;
-    if (program_drive) return iec_file_type(name, fold_prg) != 255;
+    if (program_drive) return iec_file_type(name, fold_name) != 255;
     if (krnl_reu_find(name)) return 1;
-    if (fold_prg) {
+    if (fold_name) {
         for (slot = 0; slot < reu_slots; ++slot) {
             krnl_reu_dir_read(slot);
             if (reu_dir_type == CBM_T_PRG && same_prg_name(reu_dir_name, name)) {
@@ -336,7 +351,7 @@ static unsigned char run_requested(void)
     extension = strchr(name, '.');
     prg = same_prg_name(extension, ".prg");
     if (prg || (shell_run_flags & KRNL_RUN_IMPLICIT) || !strchr(shell_name, '.')) {
-        found = program_exists(name, prg);
+        found = program_exists(name, prg || (shell_run_flags & KRNL_RUN_IMPLICIT));
         if (!found && !strchr(shell_name, '.')) {
             strcpy(extension, ".prg");
             found = program_exists(name, 1);
@@ -351,14 +366,19 @@ static unsigned char run_requested(void)
     return 1;
 }
 
-void krnl_browse_from_shell(void)
+
+static int launch_selected(unsigned char from_shell)
 {
-    if (!krnl_applications(shell_name)) return;
-    program_drive = current_drive;
-    shell_run_flags = 0;
-    shell_arguments[0] = 0;
-    caller_slot = krnl_session_launch();
-    if (caller_slot) shell_action = KRNL_SHELL_RUN;
+    int result = run_program(shell_name, from_shell);
+    if (shell_action == KRNL_SHELL_BASIC) {
+        shell_action = 0;
+        program_drive = 8;
+        cmdp_arguments = shell_arguments;
+        result = run_program("basrun.cmd", 0);
+        cmdp_arguments = "";
+        cmdp_basic_drive = KRNL_ARGS_DEFAULT;
+    }
+    return result;
 }
 
 unsigned char krnl_shell_dispatch(void)
@@ -394,16 +414,14 @@ unsigned char krnl_shell_dispatch(void)
         case KRNL_SHELL_KEY:
             KRNL_REQUEST.result = cgetc();
             KRNL_REQUEST.count = 0;
-            if (KRNL_REQUEST.result == CH_F5 || KRNL_REQUEST.result == CH_F7 ||
+            if (KRNL_REQUEST.result == CH_F7 ||
                 krnl_session_hotkey(KRNL_REQUEST.result)) {
-                if (KRNL_REQUEST.result == CH_F7) krnl_shell_menu();
-                else if (KRNL_REQUEST.result == CH_F5) krnl_browse_from_shell();
-                else krnl_session_suspend();
-                KRNL_REQUEST.count = 1;
+                KRNL_REQUEST.result = krnl_app_menu(KRNL_REQUEST.result != CH_F7, 0);
+                KRNL_REQUEST.count = !KRNL_REQUEST.result;
             }
             break;
         case KRNL_SHELL_ACTION:
-            if (KRNL_REQUEST.x == KRNL_SHELL_RUN) {
+            if (shell_active && KRNL_REQUEST.x == KRNL_SHELL_RUN) {
                 if (device ? (device < 8 || device > 11) : !mounted) break;
                 KRNL_REQUEST.data[16] = 0;
                 KRNL_REQUEST.data[KRNL_SHELL_ARGUMENT_OFFSET + KRNL_SHELL_ARGUMENT_SIZE - 1] = 0;
@@ -435,6 +453,7 @@ void main(void)
     expanded_hardware = result >> 8;
     reu_slots = reu_detected >= 16 ? 255 : (reu_detected << 4) - 1;
     require_volume();
+    krnl_load_preferences();
 
     for (;;) {
         if (!mounted) require_volume();
@@ -442,22 +461,22 @@ void main(void)
         krnl_keyboard_editor_keys(1);
         action = krnl_desktop(shell_name);
         krnl_keyboard_editor_keys(0);
-        slot = action == KRNL_SHELL_RUN ? krnl_shell_slot() : 0;
+        slot = action == KRNL_SHELL_RUN ? krnl_program_slot("shell") :
+               action == DESKTOP_CONTROL ? krnl_program_slot("control") : 0;
         krnl_bank1_finish();
         shell_action = bank1_suspend_pending = 0;
         if (action == KRNL_SHELL_SESSIONS) krnl_session_switch_pending();
         else if (slot) krnl_return_to_shell(slot);
         else if (action == DESKTOP_APPLICATION) {
             program_drive = current_drive;
-            last_exit_code = run_program(shell_name);
+            last_exit_code = launch_selected(0);
             if (!bank1_suspend_pending && keep_output) {
-                krnl_status(" Press a key to return to desktop.");
-                cgetc();
+                krnl_output_wait(" Program finished");
             }
         }
         else {
             program_drive = 8;
-            run_program("shell.cmd");
+            run_program(action == DESKTOP_CONTROL ? "control.cmd" : "shell.cmd", 0);
         }
 
         while (bank1_suspend_pending) {
@@ -472,22 +491,17 @@ void main(void)
             krnl_status(" Looking up program...");
             keep_output = 0;
             if (run_requested()) {
-                result = run_program(shell_name);
-                if (shell_action == KRNL_SHELL_BASIC) {
-                    shell_action = 0;
-                    program_drive = 8;
-                    result = run_program("basrun.cmd");
-                }
+                result = launch_selected(1);
                 if (!(flags & KRNL_RUN_QUIET_STATUS)) last_exit_code = result;
                 cmdp_arguments = "";
                 cmdp_basic_drive = KRNL_ARGS_DEFAULT;
             }
             if (!bank1_suspend_pending) {
                 if (keep_output) {
-                    krnl_status(" Press a key to return to Shell.");
-                    cgetc();
+                    krnl_output_wait(" Program finished");
                 }
                 krnl_return_to_shell(parent);
+                utility_active = 0;
             }
         }
     }

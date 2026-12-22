@@ -8,10 +8,7 @@
 
 #define CODE_ERROR "Invalid BASIC p-code or runtime error."
 #ifdef DESKOS_BASIC_EDITOR
-#define RETURN_TIP "Press Enter or Esc to return to the BASIC editor."
 #define ARRAY_ERROR "The editor supports up to 7 arrays per run. Use BASRUN."
-#else
-#define RETURN_TIP "Press Enter or Esc to return to DESK-OS."
 #endif
 
 #ifdef DESKOS_BASIC_EDITOR
@@ -46,7 +43,7 @@ static void console(const unsigned char* data, unsigned int count)
         memcpy(KRNL_REQUEST.data, data, chunk);
         KRNL_REQUEST.style = 1;
         KRNL_REQUEST.count = chunk;
-        call(KRNL_CONSOLE_WRITE);
+        call(KRNL_FRAME_WRITE);
         data += chunk;
         count -= chunk;
     }
@@ -58,7 +55,7 @@ static void newline(void)
     KRNL_REQUEST.data[1] = '\n';
     KRNL_REQUEST.style = 0;
     KRNL_REQUEST.count = 2;
-    call(KRNL_CONSOLE_WRITE);
+    call(KRNL_FRAME_WRITE);
 }
 
 void basic_vm_message(const char* text)
@@ -69,16 +66,14 @@ void basic_vm_message(const char* text)
 
 void basic_vm_wait(void)
 {
-    KRNL_REQUEST.style = 0;
-    call(KRNL_CONSOLE_POSITION);
-    KRNL_REQUEST.x = 0;
-    KRNL_REQUEST.style = KRNL_TUI_TEXT;
-    KRNL_REQUEST.count = sizeof(RETURN_TIP) - 1;
-    memcpy(KRNL_REQUEST.data, RETURN_TIP, sizeof(RETURN_TIP));
-    krnl_tui_text_span(KRNL_REQUEST.x, KRNL_REQUEST.y, KRNL_REQUEST.count,
-                       KRNL_REQUEST.style, KRNL_REQUEST.data);
+    krnl_tui_text_span(0, KRNL_STATUS_ROW, 79, KRNL_TUI_ACCENT | 128,
+                       (const unsigned char*)" BASIC program finished");
     do {
         call(KRNL_KEY_READ);
+        if (KRNL_REQUEST.result == CH_F7) {
+            KRNL_REQUEST.x = KRNL_BAR_OPEN;
+            call(KRNL_BAR_MENU);
+        }
     } while (KRNL_REQUEST.result != 13 && KRNL_REQUEST.result != 27);
 }
 
@@ -237,14 +232,17 @@ static unsigned char execute(void)
                 }
                 break;
             case BC_NEWLINE: newline(); break;
-            case BC_CLEAR: krnl_tui_clear(); break;
+            case BC_CLEAR:
+                KRNL_REQUEST.x = KRNL_BAR_BASIC;
+                call(KRNL_BAR_MENU);
+                break;
             case BC_LOCATE:
                 x = pop();
                 y = pop();
-                if (x < 1 || x > 80 || y < 1 || y > 25) fault = 1;
+                if (x < 1 || x > KRNL_VIEW_WIDTH || y < 1 || y > KRNL_VIEW_HEIGHT) fault = 1;
                 else {
-                    KRNL_REQUEST.x = x - 1;
-                    KRNL_REQUEST.y = y - 1;
+                    KRNL_REQUEST.x = x;
+                    KRNL_REQUEST.y = y + 1;
                     KRNL_REQUEST.style = 1;
                     call(KRNL_CONSOLE_POSITION);
                 }
@@ -271,6 +269,8 @@ static unsigned char execute(void)
 
 void basic_vm_run(const unsigned char* program, unsigned int length)
 {
+    KRNL_REQUEST.x = KRNL_BAR_BASIC;
+    call(KRNL_BAR_MENU);
     code = program;
     size = length;
     sp = rp = pending_key = cancelled = fault = 0;

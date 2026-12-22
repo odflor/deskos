@@ -22,6 +22,7 @@
  * is the total data block count (512 bytes per block).
  * SHELL_STATE returns drive in y and signed exit status in data[0..1] and VRAM KiB in data[2].
  * SHELL_ACTION suspends the caller before launching another CMDP.
+ * On return result is CMDP_FLAG_UTILITY only for a shared console update.
  * RUN uses y for device, style for flags, and two strings in data
  * (name at 0 and argument tail at 17). */
 enum deskosk_shell_operation {
@@ -48,6 +49,7 @@ struct deskosk_batch_frame {
     char name[17], arguments[80];
 };
 
+#define CMDP_FLAG_UTILITY 0x08
 #define KRNL_RUN_IMPLICIT 1
 #define KRNL_RUN_QUIET_STATUS 2
 #define KRNL_SHELL_ARGUMENT_OFFSET 17
@@ -70,6 +72,12 @@ enum deskosk_operation {
     KRNL_SESSION_KEY     = 0x31,
     KRNL_KEY_POLL        = 0x33, /* Returns a pending key or zero. */
     KRNL_KEY_CURSOR      = 0x34, /* Wait with the cursor visible. */
+    KRNL_BAR_MENU        = 0x35, /* x: KRNL_BAR_* below. Result: arrow or 0. */
+    KRNL_FRAME_DRAW      = 0x36, /* x: KRNL_FRAME_* maximized window */
+    KRNL_FRAME_WRITE     = 0x37, /* count: printable PETSCII plus CR/LF */
+    KRNL_WINDOW_KEY      = 0x38, /* Editor caret and window controls. */
+    KRNL_VIEW_KEY        = 0x39, /* Window key or KRNL_VIEW_CLICK with client x/y. */
+    KRNL_INPUT_MODE      = 0x3A, /* style 0 reads, 1 sets x (bit 0 mouse, bit 1 joystick). */
     KRNL_DISK_READ_OPEN  = 0x40,
     KRNL_DISK_WRITE_OPEN = 0x41,
     KRNL_DISK_READ       = 0x42,
@@ -101,7 +109,18 @@ enum deskosk_native_stage {
     KRNL_NATIVE_128_CODE, KRNL_NATIVE_64_FIRST, KRNL_NATIVE_64_SECOND,
     KRNL_NATIVE_128_ENTER, KRNL_NATIVE_64_ENTER
 };
+enum deskosk_frame {
+    KRNL_FRAME_SHELL, KRNL_FRAME_EDIT, KRNL_FRAME_EDITOR, KRNL_FRAME_COMPOSE,
+    KRNL_FRAME_BASIC, KRNL_FRAME_PLAY, KRNL_FRAME_HELLO, KRNL_FRAME_CONTROL
+};
+/* KRNL_BAR_MENU uses a single temporary screen copy during a menu loop. */
+enum deskosk_bar_operation {
+    KRNL_BAR_SYSTEM, KRNL_BAR_WINDOWS, KRNL_BAR_SAVE, KRNL_BAR_RESTORE,
+    KRNL_BAR_BASIC, KRNL_BAR_OPEN, KRNL_BAR_GUIDE, KRNL_BAR_MEMORY, KRNL_BAR_PICK
+};
 /* Application key services report a session event in count. */
+#define KRNL_VIEW_CLICK 0x12
+#define KRNL_WINDOW_CLOSE 0x11
 #define KRNL_SESSION_RESUMED 0x10
 #define KRNL_PICK_SELECTED 0x20
 /* OR with the picker file type in style to list only .mus names. */

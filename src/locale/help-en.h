@@ -10,7 +10,7 @@
     "CLS clears the screen. VER shows the version.\r\n" \
     "MEM shows the memory map. STATUS shows the last exit code.\r\n" \
     "HELP or the HELP key opens this guide.\r\n" \
-    "EXIT checks for suspended sessions before shutdown.\r\n"
+    "EXIT closes the shell. Utilities print here. Apps open their own windows.\r\n"
 
 #define HELP_FILES \
     "Desktop Operating System - FILES\r\n" \
@@ -111,10 +111,11 @@
     "M: selects Expanded Memory. It stores files and .swp sessions.\r\n" \
     "Files use 512-byte blocks on M:.\r\n" \
     "Alt+Tab or Ctrl+Y opens the session menu when M: is mounted.\r\n" \
-    "Choose Shell to suspend an app and return to the prompt.\r\n" \
+    "Ctrl+F maximizes/restores, Ctrl+L moves, Ctrl+E resizes, Ctrl+N minimizes.\r\n" \
+    "In an open menu, press the key in brackets to choose its item.\r\n" \
     "Select a session with the arrow keys and press Enter to resume it.\r\n" \
     "Session names start with the executable name, for example compose0.\r\n" \
-    "Discard removes a suspended session after confirmation.\r\n" \
+    "Select a window to restore it. Close the active editor with Ctrl+W.\r\n" \
     "Esc returns to the current screen. Close disk channels before switching.\r\n" \
     "If expanded memory survives a reset, sessions can be resumed.\r\n"
 

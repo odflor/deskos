@@ -58,6 +58,8 @@ $kernelCfg = Join-Path $projectRoot 'cfg\deskos.cfg'
 & $cl65 -t c128 -Or -D DESKOS_DISPLAY_BOX -D "DESKOS_BUILD_TAG=0x${tag}UL" -C $kernelCfg -m $map -Ln $kernelLabels -o $program `
     (Join-Path $projectRoot 'src\runtime\deskos-crt0.s') $source `
     (Join-Path $projectRoot 'src\lib\deskosk-tui.c') `
+    (Join-Path $projectRoot 'src\kernel\window.c') `
+    (Join-Path $projectRoot 'src\kernel\pointer.c') `
     (Join-Path $projectRoot 'src\kernel\desktop.c') `
     (Join-Path $projectRoot 'src\kernel\applications.c') `
     (Join-Path $projectRoot 'src\kernel\deskosk-dispatch.c') `
@@ -92,7 +94,7 @@ $probe = Join-Path $buildDir 'ramprobe.prg'
 if ($LASTEXITCODE) { throw 'CC65 could not compile the expanded memory probe.' }
 $probeSize = (Get-Item -LiteralPath $probe).Length - 2
 $kernelSize = (Get-Item -LiteralPath $program).Length - 2
-& $cl65 -t c128 -O -D "KERNEL_IMAGE_SIZE=$kernelSize" `
+& $cl65 -t c128 -O -D "KERNEL_IMAGE_SIZE=${kernelSize}u" `
     -D ('DESKOS_PROBE_START=0x{0:X4}u' -f $probeStart) `
     -D "REU_DRIVER_SIZE=$reuDriverSize" -D "GEO_DRIVER_SIZE=$geoDriverSize" -D "EXPANDED_PROBE_SIZE=$probeSize" `
     -C (Join-Path $projectRoot 'cfg\deskos-boot.cfg') -o $boot `
@@ -148,7 +150,8 @@ foreach ($app in 'shell', 'hello', 'mem', 'copy', 'chkdsk', 'help', 'run128', 'r
     $labels = Join-Path $buildDir "$app.lbl"
     $extraSources = @()
     $appFlags = @()
-    if ($app -eq 'help') { $extraSources += $tuiDisplay }
+    $utility = $app -ne 'shell'
+    if ($utility) { $extraSources += Join-Path $projectRoot 'src\apps\utility.c' }
     if ($app -eq 'chkdsk') {
         $extraSources += Join-Path $projectRoot 'src\apps\chkdsk-reu.c'
     }
@@ -161,11 +164,13 @@ foreach ($app in 'shell', 'hello', 'mem', 'copy', 'chkdsk', 'help', 'run128', 'r
     & $cl65 -t c128 -O @appFlags -Wa '-D,DESKOS_APP_INITLIB=1' -I $buildDir -C $bank1Cfg -Ln $labels -o $appRaw $appSource $bank1Crt0 @extraSources
     if ($LASTEXITCODE -ne 0) { throw "CC65 could not compile application $app." }
 
+    $ram = Get-AppRamSize $labels 0x1000
+    if ($ram -gt 0xA000) { throw "$app overlaps the shared console." }
     & (Join-Path $projectRoot 'tools\make-cmd-program.ps1') `
-        -InputFile $appRaw -OutputFile $appCmd -Bank BANK1 -LoadAddress 0x1000 -RamSize (Get-AppRamSize $labels 0x1000) -LanguageId $languageId -KeepScreen
+        -InputFile $appRaw -OutputFile $appCmd -Bank BANK1 -LoadAddress 0x1000 -RamSize $ram -LanguageId $languageId -Utility:$utility
 }
 
-foreach ($app in 'edit', 'compose', 'basic', 'basrun', 'play') {
+foreach ($app in 'edit', 'compose', 'basic', 'basrun', 'play', 'control') {
     $appRaw = Join-Path $buildDir "$app.raw"
     $appCmd = Join-Path $buildDir "$app.cmd"
     $labels = Join-Path $buildDir "$app.lbl"
@@ -174,7 +179,9 @@ foreach ($app in 'edit', 'compose', 'basic', 'basrun', 'play') {
     $appFlags = @()
     $packageFlags = @{}
     $source = Join-Path $projectRoot "src\apps\$app.c"
-    if ($app -eq 'compose') {
+    if ($app -eq 'control') {
+        $extraSources = @()
+    } elseif ($app -eq 'compose') {
         $extraSources += @($musicSource, $sidplayerSource)
         $linkFlags = @('-Wl', '-D,__STACKSIZE__=0x0200')
     } elseif ($app -eq 'edit') {
@@ -234,6 +241,7 @@ if ($LASTEXITCODE -ne 0) { throw 'VICE c1541 could not format the D71 image.' }
     -write (Join-Path $buildDir 'basrun.cmd') basrun.cmd `
     -write (Join-Path $projectRoot 'examples\basic\circuit.bas') circuit.bas `
     -write (Join-Path $projectRoot 'examples\basic\sky-arc.bas') sky-arc.bas `
+    -write (Join-Path $buildDir 'control.cmd') control.cmd `
     -write (Join-Path $buildDir 'play.cmd') play.cmd
 if ($LASTEXITCODE -ne 0) { throw "VICE c1541 could not create the D71 image." }
 
