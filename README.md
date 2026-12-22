@@ -4,6 +4,8 @@
 
 [Illustrated user manual (PDF)](doc/DESK-OS_0.5_User_Manual.pdf) · [HTML source](doc/DESK-OS_0.5_User_Manual.html)
 
+VICE screenshots: [Applications](DESK-OS-Applications.png) · [Overlapping windows](DESK-OS-cascada.png) · [Shell and VER output](DESK-OS-Shell-VER.png) · [About DESK-OS](DESK-OS-About.png)
+
 ## 1. Overview
 
 Desktop Operating System is a DOS-style working environment for the Commodore 128 in native mode. It boots from a D71 disk image on a 1571 at IEC device 8, uses the 80-column VDC display, and runs the CPU at 2 MHz. It starts on a text desktop. Use VER in the shell to check VDC and expansion memory.
